@@ -1,6 +1,8 @@
 bin/
 obj/
 dist/
+tools/7z.exe
+tools/7z.dll
 tools/7za.exe
 *.user
 *.suo

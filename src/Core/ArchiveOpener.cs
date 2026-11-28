@@ -12,6 +12,8 @@ public static class ArchiveOpener
         switch (fmt.Kind)
         {
             case ReaderKind.Sharp:
+                if (path.EndsWith(".crx", StringComparison.OrdinalIgnoreCase))
+                    return ArchiveSession.Open(path, password, legacy);
                 return ArchiveSession.Open(path, password, legacy);
 
             case ReaderKind.Mpq:
@@ -22,8 +24,6 @@ public static class ArchiveOpener
 
             case ReaderKind.Vmdk:
             case ReaderKind.Qcow2:
-                throw new InvalidOperationException("虚拟磁盘浏览正在开发，1.1 版本加入。");
-
             case ReaderKind.SevenZip:
                 return Formats.External.SevenZipSource.Open(path);
 

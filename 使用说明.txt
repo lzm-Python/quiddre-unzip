@@ -1,27 +1,29 @@
 Quiddre Unzip 使用说明
 
 一、怎么用
-1. 双击 "Quiddre Unzip.exe" 打开。
+1. 双击 "Quiddre Unzip.exe" 打开，不用安装。
 2. 把压缩包拖进窗口，或点“打开压缩包”。
 3. 选中文件后点“解压选中”，或直接点“解压全部”。
 4. 想打包：点“新建压缩包”，添加文件或文件夹，选格式，点开始压缩。
 
 二、支持什么
-解压：ZIP、7Z、RAR、TAR、GZ、BZ2、XZ、ISO、CAB、WIM、MSI、CHM、DMG、VHD、
-      RPM、DEB、APK、JAR、IPA、DOCX、EPUB、MPQ、ZOO 等 50 多种。
+解压：ZIP、7Z、RAR、TAR、GZ、BZ2、XZ、ISO、CAB、MSI、WIM、DMG、CHM、
+      RPM、DEB、APK、JAR、IPA、DOCX、EPUB、MPQ、ZOO，
+      以及 VHD、VHDX、VMDK、QCOW2 虚拟磁盘和 FAT、NTFS、EXT、APFS 分区镜像，
+      一共 50 种以上。
 压缩：ZIP、TAR、TAR.GZ、GZ。
-APK：打开 APK 后点“APK 信息”，能看到包名、版本、应用名、权限。
+APK：打开 APK 后点“APK 信息”，能看到包名、版本、应用名、权限、入口页。
 
 三、注意
-1. 不能压 RAR，只能解。这是 RAR 官方的授权限制。
-2. 加密压缩包需要输入密码。
-3. 中文乱码的包，目前会自动按 UTF-8 读取；极端老包可能显示乱码。
-4. 解压大包建议解到剩余空间充足的分区。
+1. 不能压 RAR，只能解。这是 RAR 官方的授权限制，压缩要装 WinRAR。
+2. 加密压缩包会提示输入密码。
+3. 老压缩包中文乱码目前按 UTF-8 优先读取，个别上世纪的老包可能显示乱码。
+4. 大包建议解到剩余空间充足的分区。
 
 四、卸载
-本软件免安装。删掉 exe 即可。
-首次运行会在 C:\Users\你的用户名\AppData\Local\Quiddre 放一个 7za.exe，
-不需要时可以整个删掉。
+本软件免安装，删掉 exe 即可。
+首次运行会在 C:\Users\你的用户名\AppData\Local\Quiddre 放 7z.exe 和 7z.dll，
+不需要时整个目录删掉就行。
 
 五、版本
-1.0.0  首个版本
+1.0.0  首个版本，50+ 格式解压、4 种格式压缩、APK 信息解析

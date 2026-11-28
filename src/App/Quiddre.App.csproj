@@ -18,11 +18,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="7-Zip.CommandLine" Version="25.1.0" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Include="..\..\tools\7za.exe" LogicalName="7za.exe" Condition="Exists('..\..\tools\7za.exe')" />
+    <EmbeddedResource Include="..\..\tools\7z.exe" LogicalName="7z.exe" Condition="Exists('..\..\tools\7z.exe')" />
+    <EmbeddedResource Include="..\..\tools\7z.dll" LogicalName="7z.dll" Condition="Exists('..\..\tools\7z.dll')" />
   </ItemGroup>
 
 </Project>

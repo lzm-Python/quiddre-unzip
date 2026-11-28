@@ -9,7 +9,7 @@ internal static class Program
     static void Main()
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-        Tools.Ensure7za();
+        Tools.Ensure7z();
         ApplicationConfiguration.Initialize();
         Application.Run(new MainForm());
     }
