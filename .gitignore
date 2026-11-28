@@ -4,6 +4,10 @@ dist/
 tools/7z.exe
 tools/7z.dll
 tools/7za.exe
+assets/app-icon.png
+assets/icon-preview.png
+assets/icon-32.png
+src/App/app.ico
 *.user
 *.suo
 .vs/
