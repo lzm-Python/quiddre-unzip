@@ -1,0 +1,215 @@
+using System.IO;
+using System.IO.Compression;
+using System.Text;
+
+namespace Quiddre.Core;
+
+public enum OutFormat { Zip, Tar, TarGz, Gz }
+
+public static class Creator
+{
+    public static void Create(IEnumerable<string> sourcePaths, string outFile, OutFormat fmt,
+                              int level, IProgress<ProgressInfo>? progress, CancellationToken ct)
+    {
+        var files = Collect(sourcePaths);
+        long total = files.Sum(f => f.Length);
+        long done = 0;
+        string tmp = outFile + ".qpart";
+
+        try
+        {
+            if (fmt == OutFormat.Zip)
+            {
+                using var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None);
+                using var zip = new ZipArchive(fs, ZipArchiveMode.Create, true, Encoding.UTF8);
+                int i = 0;
+                foreach (var f in files)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    i++;
+                    var entry = zip.CreateEntry(f.Relative, LevelOf(level));
+                    entry.LastWriteTime = File.GetLastWriteTime(f.FullPath);
+                    using (var dst = entry.Open())
+                    using (var src = File.OpenRead(f.FullPath))
+                        Copy(src, dst, total, ref done, f.Relative, progress, ct, i, files.Count);
+                }
+            }
+            else if (fmt == OutFormat.Gz)
+            {
+                if (files.Count != 1) throw new InvalidOperationException("GZ 只能压单个文件");
+                var f = files[0];
+                using var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None);
+                using var gz = new GZipStream(fs, CompressionLevel.Optimal, true);
+                using var src = File.OpenRead(f.FullPath);
+                Copy(src, gz, f.Length, ref done, f.Relative, progress, ct, 1, 1);
+            }
+            else
+            {
+                if (fmt == OutFormat.TarGz) progress?.Report(new ProgressInfo { Current = "打包中", Phase = "压缩", Percent = 0 });
+                using var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None);
+                Stream sink = fmt == OutFormat.TarGz ? new GZipStream(fs, CompressionLevel.Optimal, true) : fs;
+                try { WriteTar(sink, files, total, ref done, progress, ct); }
+                finally { if (sink != fs) sink.Dispose(); }
+            }
+
+            if (File.Exists(outFile)) File.Delete(outFile);
+            File.Move(tmp, outFile);
+        }
+        catch
+        {
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+            throw;
+        }
+    }
+
+    private sealed record FItem(string FullPath, string Relative, long Length);
+
+    private static List<FItem> Collect(IEnumerable<string> paths)
+    {
+        var list = new List<FItem>();
+        foreach (var p in paths)
+        {
+            if (Directory.Exists(p))
+            {
+                string root = Path.GetDirectoryName(Path.GetFullPath(p)) ?? "";
+                foreach (var file in Directory.EnumerateFiles(p, "*", SearchOption.AllDirectories))
+                    list.Add(new FItem(file, Path.GetRelativePath(root, file).Replace('\\', '/'), new FileInfo(file).Length));
+            }
+            else if (File.Exists(p))
+                list.Add(new FItem(p, Path.GetFileName(p), new FileInfo(p).Length));
+        }
+        return list;
+    }
+
+    private static CompressionLevel LevelOf(int level) =>
+        level switch { 0 => CompressionLevel.NoCompression, 1 => CompressionLevel.Fastest, 2 => CompressionLevel.Optimal, _ => CompressionLevel.SmallestSize };
+
+    private static void Copy(Stream src, Stream dst, long total, ref long done, string name,
+                             IProgress<ProgressInfo>? progress, CancellationToken ct, int index, int count)
+    {
+        var buf = new byte[1 << 16];
+        int n;
+        while ((n = src.Read(buf, 0, buf.Length)) > 0)
+        {
+            ct.ThrowIfCancellationRequested();
+            dst.Write(buf, 0, n);
+            done += n;
+            if (progress != null && (done & 0xFFFFF) == 0)
+                progress.Report(new ProgressInfo
+                {
+                    Current = name,
+                    Phase = "压缩",
+                    Percent = total > 0 ? (int)Math.Min(99, done * 100 / total) : 0,
+                    DoneBytes = done,
+                    TotalBytes = total
+                });
+        }
+        progress?.Report(new ProgressInfo
+        {
+            Current = name,
+            Phase = "压缩",
+            Percent = count == 0 ? 100 : (int)Math.Min(100, index * 100L / count),
+            DoneBytes = done,
+            TotalBytes = total
+        });
+    }
+
+    private static void WriteTar(Stream sink, List<FItem> files, long total, ref long done,
+                                 IProgress<ProgressInfo>? progress, CancellationToken ct)
+    {
+        int i = 0;
+        foreach (var f in files)
+        {
+            ct.ThrowIfCancellationRequested();
+            i++;
+            byte[] nameBytes = Encoding.UTF8.GetBytes(f.Relative);
+            if (nameBytes.Length <= 100)
+            {
+                WriteHeader(sink, nameBytes, f.Length, File.GetLastWriteTime(f.FullPath), '0');
+            }
+            else
+            {
+                var longName = Encoding.UTF8.GetBytes("././@LongLink");
+                WriteHeader(sink, longName, nameBytes.Length, DateTime.Now, 'L', nameBytes);
+                WriteHeader(sink, nameBytes[..Math.Min(100, nameBytes.Length)], f.Length, File.GetLastWriteTime(f.FullPath), '0');
+            }
+
+            using (var src = File.OpenRead(f.FullPath))
+            {
+                int n;
+                var buf = new byte[1 << 16];
+                long written = 0;
+                while ((n = src.Read(buf, 0, buf.Length)) > 0)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    sink.Write(buf, 0, n);
+                    written += n;
+                    done += n;
+                    if (progress != null && (done & 0xFFFFF) == 0)
+                        progress.Report(new ProgressInfo
+                        {
+                            Current = f.Relative,
+                            Phase = "压缩",
+                            Percent = total > 0 ? (int)Math.Min(99, done * 100 / total) : 0,
+                            DoneBytes = done,
+                            TotalBytes = total
+                        });
+                }
+                long pad = (512 - written % 512) % 512;
+                if (pad > 0) sink.Write(new byte[pad], 0, (int)pad);
+            }
+
+            progress?.Report(new ProgressInfo
+            {
+                Current = f.Relative,
+                Phase = "压缩",
+                Percent = files.Count == 0 ? 100 : (int)Math.Min(100, i * 100L / files.Count),
+                DoneBytes = done,
+                TotalBytes = total
+            });
+        }
+        sink.Write(new byte[1024], 0, 1024);
+    }
+
+    private static void WriteHeader(Stream s, byte[] name, long size, DateTime mtime, char flag, byte[]? data = null)
+    {
+        var h = new byte[512];
+        Array.Copy(name, 0, h, 0, Math.Min(name.Length, 100));
+        PutOctal(h, 100, 8, 0b111_111_111);
+        PutOctal(h, 108, 8, 0);
+        PutOctal(h, 116, 8, 0);
+        PutOctal(h, 124, 12, Math.Max(0, size));
+        PutOctal(h, 136, 12, new DateTimeOffset(mtime).ToUnixTimeSeconds());
+        h[156] = (byte)flag;
+        Encoding.ASCII.GetBytes("ustar\0").CopyTo(h, 257);
+        Encoding.ASCII.GetBytes("00").CopyTo(h, 263);
+        Encoding.ASCII.GetBytes("root").CopyTo(h, 265);
+        Encoding.ASCII.GetBytes("root").CopyTo(h, 297);
+
+        for (int i = 148; i < 156; i++) h[i] = (byte)' ';
+        long sum = 0;
+        foreach (var b in h) sum += b;
+        PutOctal(h, 148, 7, sum, 6);
+        h[154] = (byte)' ';
+        h[155] = 0;
+
+        s.Write(h, 0, 512);
+        if (data != null) s.Write(data, 0, data.Length);
+        if (size > 0 && data == null) return;
+        if (data != null)
+        {
+            long pad = (512 - data.Length % 512) % 512;
+            if (pad > 0) s.Write(new byte[pad], 0, (int)pad);
+        }
+    }
+
+    private static void PutOctal(byte[] h, int offset, int len, long value, int digits = -1)
+    {
+        int n = digits < 0 ? len - 1 : digits;
+        string s = Convert.ToString(value, 8).PadLeft(n, '0');
+        if (s.Length > n) s = s[^n..];
+        for (int i = 0; i < n; i++) h[offset + i] = (byte)s[i];
+        for (int i = n; i < len; i++) h[offset + i] = 0;
+        if (digits < 0) h[offset + len - 1] = 0;
+    }
+}
