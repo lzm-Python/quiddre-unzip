@@ -1,0 +1,7 @@
+bin/
+obj/
+dist/
+tools/7za.exe
+*.user
+*.suo
+.vs/
