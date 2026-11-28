@@ -19,7 +19,9 @@ public sealed class MainForm : Form
     private string? _currentPath;
     private CancellationTokenSource? _cts;
 
-    public MainForm()
+    public MainForm() : this(Array.Empty<string>()) { }
+
+    public MainForm(string[] args)
     {
         Text = "Quiddre Unzip";
         Width = 960;
@@ -42,6 +44,12 @@ public sealed class MainForm : Form
         {
             if (e.Data?.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0)
                 OpenArchive(files[0]);
+        };
+
+        Shown += (_, _) =>
+        {
+            if (args.Length > 0 && File.Exists(args[0]))
+                OpenArchive(args[0]);
         };
     }
 
