@@ -5,7 +5,7 @@ using System.Text;
 namespace Quiddre.Core.Formats.External;
 
 /// <summary>调用随包的 7z.exe / 7za.exe，覆盖 ISO、CAB、WIM、MSI 等格式。</summary>
-public sealed class SevenZipSource : ICompareResolution
+public sealed class SevenZipSource : IArchiveSource
 {
     private readonly string _exe;
     private readonly string _archive;
