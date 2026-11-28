@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Quiddre.Core</AssemblyName>
+    <RootNamespace>Quiddre.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="11.0.0" />
+  </ItemGroup>
+
+</Project>
