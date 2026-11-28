@@ -36,6 +36,8 @@ public sealed class MainForm : Form
         BuildList();
         BuildStatus();
 
+        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+
         DragEnter += (_, e) =>
         {
             if (e.Data?.GetDataPresent(DataFormats.FileDrop) == true) e.Effect = DragDropEffects.Copy;
