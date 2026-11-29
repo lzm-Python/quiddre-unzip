@@ -62,23 +62,33 @@ public sealed class MainForm : Form
         _bar.RenderMode = ToolStripRenderMode.System;
         _bar.Padding = new Padding(8, 4, 8, 4);
         _bar.Font = new Font("Microsoft YaHei UI", 9.5F);
+        _bar.ImageScalingSize = new Size(20, 20);
 
-        AddButton("打开压缩包", Open_Click);
+        AddButton("打开压缩包", "open", Open_Click);
         _bar.Items.Add(new ToolStripSeparator());
-        AddButton("解压全部", (_, _) => Extract(false));
-        AddButton("解压选中", (_, _) => Extract(true));
+        AddButton("解压全部", "extractAll", (_, _) => Extract(false));
+        AddButton("解压选中", "extractSel", (_, _) => Extract(true));
         _bar.Items.Add(new ToolStripSeparator());
-        AddButton("新建压缩包", (_, _) => CreateNew());
-        AddButton("APK 信息", (_, _) => ShowApk());
+        AddButton("新建压缩包", "create", (_, _) => CreateNew());
+        AddButton("APK 信息", "apk", (_, _) => ShowApk());
         _bar.Items.Add(new ToolStripSeparator());
-        AddButton("关于", (_, _) => ShowAbout());
+        AddButton("关于", "about", (_, _) => ShowAbout());
 
         Controls.Add(_bar);
     }
 
-    private void AddButton(string text, EventHandler onClick)
+    private void AddButton(string text, string icon, EventHandler onClick)
     {
-        var b = new ToolStripButton(text) { AutoSize = false, Width = 92, DisplayStyle = ToolStripItemDisplayStyle.Text };
+        var b = new ToolStripButton(text)
+        {
+            AutoSize = false,
+            Width = 112,
+            DisplayStyle = ToolStripItemDisplayStyle.ImageAndText,
+            TextImageRelation = TextImageRelation.ImageBeforeText,
+            ImageAlign = ContentAlignment.MiddleLeft,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Image = VectorIcons.Get(icon)
+        };
         b.Click += onClick;
         _bar.Items.Add(b);
     }
@@ -306,7 +316,7 @@ public sealed class MainForm : Form
     private void ShowAbout()
     {
         MessageBox.Show(this,
-            "Quiddre Unzip 1.0\n\n免安装解压工具\n" +
+            "Quiddre Unzip 1.1\n\n免安装解压工具\n" +
             "压缩：ZIP、TAR、TAR.GZ、GZ\n" +
             "解压：常见 50+ 格式\n" +
             "附加：APK 应用信息解析\n\n" +
