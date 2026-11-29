@@ -11,16 +11,12 @@ public sealed class ArchiveSession : IArchiveSource
     private readonly IArchive _archive;
     private string? _tempPath;
 
-    public string FilePath { get; }
     public FormatInfo Format { get; }
     public string FormatName => Format.Name;
     public List<ArchiveItem> Items { get; } = new();
-    public bool NeedsPassword { get; private set; }
-    public string? Note { get; set; }
 
-    private ArchiveSession(string path, IArchive archive, FormatInfo fmt)
+    private ArchiveSession(IArchive archive, FormatInfo fmt)
     {
-        FilePath = path;
         _archive = archive;
         Format = fmt;
         foreach (var e in archive.Entries)
@@ -54,11 +50,11 @@ public sealed class ArchiveSession : IArchiveSource
             if (unwrapped != null)
             {
                 var innerArchive = ArchiveFactory.OpenArchive(unwrapped, opts);
-                return new ArchiveSession(path, innerArchive, fmt) { _tempPath = unwrapped };
+                return new ArchiveSession(innerArchive, fmt) { _tempPath = unwrapped };
             }
 
             var archive = ArchiveFactory.OpenArchive(path, opts);
-            var session = new ArchiveSession(path, archive, fmt);
+            var session = new ArchiveSession(archive, fmt);
 
             // tar.gz / tar.bz2 / tar.xz 这层包装：里面只有一个 .tar，自动进去
             if (session.Items.Count == 1 &&
@@ -72,7 +68,7 @@ public sealed class ArchiveSession : IArchiveSource
                     es.CopyTo(fs);
                 archive.Dispose();
                 var inner = ArchiveFactory.OpenArchive(temp, opts);
-                return new ArchiveSession(path, inner, fmt) { _tempPath = temp };
+                return new ArchiveSession(inner, fmt) { _tempPath = temp };
             }
             return session;
         }

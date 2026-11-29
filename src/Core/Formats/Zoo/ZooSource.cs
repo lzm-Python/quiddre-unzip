@@ -16,8 +16,6 @@ public sealed class ZooSource : IArchiveSource
         public long Pos;
         public int CompressedSize;
         public int OriginalSize;
-        public int Crc;
-        public ushort Date;
     }
 
     public string FormatName => "ZOO 归档";
@@ -65,11 +63,9 @@ public sealed class ZooSource : IArchiveSource
             var e = new Entry
             {
                 Method = de[1],
-                Date = BinaryPrimitives.ReadUInt16LittleEndian(de.AsSpan(4)),
                 Pos = BinaryPrimitives.ReadUInt32LittleEndian(de.AsSpan(8)),
                 CompressedSize = BinaryPrimitives.ReadInt32LittleEndian(de.AsSpan(12)),
-                OriginalSize = BinaryPrimitives.ReadInt32LittleEndian(de.AsSpan(16)),
-                Crc = BinaryPrimitives.ReadUInt16LittleEndian(de.AsSpan(20)),
+                OriginalSize = BinaryPrimitives.ReadInt32LittleEndian(de.AsSpan(16))
             };
 
             int nameLen = de[22];
