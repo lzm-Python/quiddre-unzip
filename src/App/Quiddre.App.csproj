@@ -10,7 +10,7 @@
     <RootNamespace>Quiddre.App</RootNamespace>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <ApplicationIcon Condition="Exists('app.ico')">app.ico</ApplicationIcon>
   </PropertyGroup>
 
@@ -22,5 +22,27 @@
     <EmbeddedResource Include="..\..\tools\7z.exe" LogicalName="7z.exe" Condition="Exists('..\..\tools\7z.exe')" />
     <EmbeddedResource Include="..\..\tools\7z.dll" LogicalName="7z.dll" Condition="Exists('..\..\tools\7z.dll')" />
   </ItemGroup>
+
+  <!-- 瘦身：自包含运行时里会整套塞入 WPF 与设计器，本程序只用 WinForms，打包前直接剔除。 -->
+  <Target Name="PruneUnusedRuntime" BeforeTargets="_ComputeFilesToBundle">
+    <ItemGroup>
+      <_Drop Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Filename)' == 'PresentationFramework'" />
+      <_Drop Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Filename)' == 'PresentationCore'" />
+      <_Drop Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Filename)' == 'WindowsBase'" />
+      <_Drop Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Filename)' == 'System.Xaml'" />
+      <_Drop Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Filename)' == 'System.Windows.Forms.Design'" />
+      <_Drop Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Filename)' == 'System.Design'" />
+      <_Drop Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Filename)' == 'System.Drawing.Design'" />
+      <_Drop Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Filename)' == 'UIAutomationClient'" />
+      <_Drop Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Filename)' == 'UIAutomationTypes'" />
+      <_Drop Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Filename)' == 'UIAutomationProvider'" />
+      <_Drop Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Filename)' == 'wpfgfx_cor3'" />
+      <_Drop Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Filename)' == 'PenImc_cor3'" />
+      <_Drop Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Filename)' == 'D3DCompiler_47_cor3'" />
+      <_Drop Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Filename)' == 'vcruntime140_cor3'" />
+      <_Drop Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Filename)' == 'Microsoft.DiaSymReader.Native.amd64'" />
+      <ResolvedFileToPublish Remove="@(_Drop)" />
+    </ItemGroup>
+  </Target>
 
 </Project>

@@ -8,11 +8,9 @@ namespace Quiddre.Core.Formats.Mpq;
 public sealed class MpqSource : IArchiveSource
 {
     private readonly FileStream _fs;
-    private readonly uint _blockSize;
     private readonly List<BlockEntry> _blocks = new();
     private readonly Dictionary<int, string> _names = new();
     private readonly Dictionary<string, int> _byPath = new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<int> _visible = new();
 
     private sealed class BlockEntry
     {
@@ -25,10 +23,9 @@ public sealed class MpqSource : IArchiveSource
     public string FormatName => "MPQ 暴雪归档";
     public List<ArchiveItem> Items { get; } = new();
 
-    private MpqSource(string path, FileStream fs, uint blockSize)
+    private MpqSource(FileStream fs)
     {
         _fs = fs;
-        _blockSize = blockSize;
     }
 
     public static MpqSource Open(string path)
@@ -36,7 +33,7 @@ public sealed class MpqSource : IArchiveSource
         var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         try
         {
-            var src = new MpqSource(path, fs, 0);
+            var src = new MpqSource(fs);
             src.Parse();
             return src;
         }
@@ -68,14 +65,11 @@ public sealed class MpqSource : IArchiveSource
         long blockPos64 = blockPos;
         if (version >= 1 && headerSize >= 44)
         {
-            long hiBlock = BinaryPrimitives.ReadInt64LittleEndian(head.AsSpan(32));
             uint hashHi = BinaryPrimitives.ReadUInt32LittleEndian(head.AsSpan(40));
             uint blockHi = BinaryPrimitives.ReadUInt32LittleEndian(head.AsSpan(44));
             hashPos64 |= (long)hashHi << 32;
             blockPos64 |= (long)blockHi << 32;
-            if (hiBlock != 0) _ = hiBlock;
         }
-        _blockSizeShift = (ushort)blockShift;
         _sectorSize = 512u << blockShift;
 
         if (hashCount > 4_000_000 || blockCount > 4_000_000) throw new InvalidOperationException("MPQ 表异常");
@@ -107,7 +101,6 @@ public sealed class MpqSource : IArchiveSource
             string name = _names.TryGetValue(i, out var n) ? n.Replace('\\', '/') : $"block_{i:D5}.bin";
             if (_byPath.ContainsKey(name)) name = $"block_{i:D5}.bin";
             _byPath[name] = i;
-            _visible.Add(i);
             Items.Add(new ArchiveItem
             {
                 Path = name,
@@ -118,7 +111,6 @@ public sealed class MpqSource : IArchiveSource
         }
     }
 
-    private ushort _blockSizeShift;
     private uint _sectorSize;
 
     private byte[] ReadTable(long pos, int count, string keyName)
