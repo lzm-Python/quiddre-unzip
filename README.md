@@ -32,7 +32,7 @@
 
 - 拦截路径穿越（`../` 跳出目标目录）
 - 单文件与总量上限，防压缩炸弹
-- 拒绝解压到 Windows / System32 / Program Files
+- 拒绕解压到 Windows / System32 / Program Files
 - 先写临时文件再改名，失败不留半截文件
 
 ## 不能做什么
@@ -52,6 +52,21 @@
 | 自研 | 本仓库 `src/Core/Formats` | AXML/ARSC 解析、MPQ 读取、ZOO 读取、TAR 写入 |
 
 格式识别先看文件头（魔数），魔数不认识再退回扩展名，所以改后缀的文件也能正常打开。
+
+## 界面
+
+界面不引用任何位图资源：工具栏图标（打开、解压全部、解压选中、新建、APK、关于）全部由 `src/App/VectorIcons.cs` 用 GDI+ 矢量路径在运行时绘制，任意缩放不糊。唯一保留的图片是应用图标 `app.ico`。
+
+## 体积
+
+发布时剔除运行时里用不到的 WPF 与设计器程序集（本程序只用 WinForms），单文件从 68.6 MB 降到 51.2 MB：
+
+| 项 | 大小 |
+| --- | --- |
+| 发布前（含 WPF） | 68,653,818 B |
+| 发布后（剔除 WPF） | 51,188,290 B |
+
+剔除清单：`PresentationFramework`、`PresentationCore`、`WindowsBase`、`System.Xaml`、`System.Windows.Forms.Design`、`System.Design`、`System.Drawing.Design`、`UIAutomation*`、`wpfgfx_cor3`、`PenImc_cor3`、`D3DCompiler_47_cor3`、`vcruntime140_cor3`、`Microsoft.DiaSymReader.Native.amd64`。用 MSBuild 目标 `PruneUnusedRuntime` 在打包前从 `ResolvedFileToPublish` 移除，不启用 PublishTrimmed（WinForms 剪裁后启动即崩）。
 
 ## 构建
 
