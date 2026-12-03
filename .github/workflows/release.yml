@@ -40,13 +40,17 @@ jobs:
           $tag = "v$ver"
           $asset = "Quiddre-Unzip-$ver.exe"
           Copy-Item -LiteralPath 'dist/Quiddre Unzip.exe' -Destination $asset -Force
+          # 说明文件转成纯 ASCII 名再传，避免中文名在命令行被转码
+          Copy-Item -LiteralPath '使用说明.txt' -Destination 'USAGE.txt' -Force
 
           gh release view $tag --json tagName 2>$null | Out-Null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $asset '使用说明.txt' --clobber
+            gh release upload $tag $asset USAGE.txt --clobber
+            gh release edit $tag --notes-file USAGE.txt
           } else {
-            gh release create $tag $asset '使用说明.txt' --title "Quiddre Unzip $ver" --notes-file '使用说明.txt'
+            gh release create $tag $asset USAGE.txt --title "Quiddre Unzip $ver" --notes-file USAGE.txt
           }
           if ($LASTEXITCODE -ne 0) {
             throw "gh 发布失败，退出码 $LASTEXITCODE"
           }
+          gh release delete-asset $tag 'default.txt' --yes 2>$null | Out-Null
