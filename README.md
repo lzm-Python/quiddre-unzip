@@ -4,6 +4,8 @@
 
 作者：lzm-Python
 
+下载：[Releases](https://github.com/lzm-Python/quiddre-unzip/releases/latest)
+
 ## 能做什么
 
 **解压（50 种以上）**
@@ -64,7 +66,7 @@
 | 项 | 大小 |
 | --- | --- |
 | 发布前（含 WPF） | 68,653,818 B |
-| 发布后（剔除 WPF） | 51,188,290 B |
+| 发布后（剔除 WPF） | 51,188,298 B |
 
 剔除清单：`PresentationFramework`、`PresentationCore`、`WindowsBase`、`System.Xaml`、`System.Windows.Forms.Design`、`System.Design`、`System.Drawing.Design`、`UIAutomation*`、`wpfgfx_cor3`、`PenImc_cor3`、`D3DCompiler_47_cor3`、`vcruntime140_cor3`、`Microsoft.DiaSymReader.Native.amd64`。用 MSBuild 目标 `PruneUnusedRuntime` 在打包前从 `ResolvedFileToPublish` 移除，不启用 PublishTrimmed（WinForms 剪裁后启动即崩）。
 
@@ -78,6 +80,17 @@
 
 产物：`dist/Quiddre Unzip.exe`，单文件、自包含运行时，目标机器不用装 .NET。
 
+## 发版
+
+推送提交时在说明里带 `[release]`，GitHub Actions 会自动构建并把 EXE 传成 Release 资产，不需要本地打包也不需要 token：
+
+```
+git commit -m "feat: 某个改动 [release]"
+git push
+```
+
+流程在 `.github/workflows/release.yml`：装 .NET 8 → 拉源图生成 ico → 跑 `build.ps1`（自动下载 7-Zip 内核）→ 按 csproj 里的 `<Version>` 打 tag 并上传 `Quiddre-Unzip-<版本>.exe`。也可以到仓库 Actions 页面手动触发。
+
 ## 目录结构
 
 ```
@@ -85,6 +98,7 @@ src/Core          解压引擎、格式识别、APK 解析、MPQ/ZOO 读取
 src/App           WinForms 界面
 src/Probe         控制台自测
 tools/            构建时生成，放 7z.exe / 7z.dll（不入库）
+.github/          Release 自动构建
 ```
 
 ## 许可
