@@ -29,15 +29,15 @@ jobs:
             Invoke-WebRequest 'https://aka.doubaocdn.com/s/sGbXb9hxaC' -OutFile 'assets/app-icon.png' -UserAgent 'Mozilla/5.0' -TimeoutSec 60
             $b = [System.IO.File]::ReadAllBytes('assets/app-icon.png')
             $isPng = ($b.Length -gt 8 -and $b[0] -eq 0x89 -and $b[1] -eq 0x50 -and $b[2] -eq 0x4E -and $b[3] -eq 0x47)
-            $log += "下载 $($b.Length) 字节，PNG=$isPng"
             if (-not $isPng) { throw '下载到的不是 PNG' }
-            $log += (powershell -NoProfile -ExecutionPolicy Bypass -File assets/make-ico.ps1 2>&1 | Out-String)
-            $log += "make-ico 退出码=$LASTEXITCODE"
+            # PowerShell 5.1 按 ANSI 读无 BOM 脚本，中文会变乱码导致解析失败；先转存成带 BOM 的副本再跑
+            $txt = [IO.File]::ReadAllText((Resolve-Path 'assets/make-ico.ps1'), [Text.Encoding]::UTF8)
+            [IO.File]::WriteAllText((Join-Path (Resolve-Path 'assets') 'make-ico.bom.ps1'), $txt, (New-Object Text.UTF8Encoding($true)))
+            $log += (powershell -NoProfile -ExecutionPolicy Bypass -File 'assets/make-ico.bom.ps1' 2>&1 | Out-String)
           } catch {
             $log += "图标失败：$($_.Exception.Message)"
           }
-          if (Test-Path 'src/App/app.ico') { $log += "ico=$((Get-Item 'src/App/app.ico').Length) 字节" }
-          else { $log += 'ico=无' }
+          $log += $(if (Test-Path 'src/App/app.ico') { "ico=$((Get-Item 'src/App/app.ico').Length)B" } else { 'ico=无' })
           $log | Set-Content 'icon.log' -Encoding UTF8
           Get-Content 'icon.log'
           exit 0
@@ -62,22 +62,22 @@ jobs:
           $tag = "v$ver"
           $asset = "Quiddre-Unzip-$ver.exe"
           Copy-Item -LiteralPath 'dist/Quiddre Unzip.exe' -Destination $asset -Force
+          Copy-Item -LiteralPath '使用说明.txt' -Destination 'USAGE.txt' -Force
 
-          $notes = Get-Content '使用说明.txt' -Raw
-          if (Test-Path 'icon.log') {
-            $notes += "`n`n构建信息`n" + (Get-Content 'icon.log' -Raw)
-            $notes += "发布文件 $([Math]::Round((Get-Item $asset).Length / 1MB, 2)) MB`n"
+          $notes = Get-Content 'USAGE.txt' -Raw
+          # 只有图标没做出来时才把构建日志贴进说明，正常情况下说明保持干净
+          if (Test-Path 'icon.log' -and (Get-Content 'icon.log' -Raw) -match 'ico=无') {
+            $notes += "`n`n[构建日志]`n" + (Get-Content 'icon.log' -Raw)
           }
           $notes | Set-Content 'NOTES.md' -Encoding UTF8
 
           gh release view $tag --json tagName 2>$null | Out-Null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $asset --clobber
+            gh release upload $tag $asset USAGE.txt --clobber
             if ($LASTEXITCODE -eq 0) { gh release edit $tag --notes-file NOTES.md }
           } else {
-            gh release create $tag $asset --title "Quiddre Unzip $ver" --notes-file NOTES.md
+            gh release create $tag $asset USAGE.txt --title "Quiddre Unzip $ver" --notes-file NOTES.md
           }
           $code = $LASTEXITCODE
-          gh release view $tag --json assets --jq '.assets[].name' 2>$null
           Write-Host "发布退出码=$code"
           if ($code -ne 0) { throw "发布失败，退出码 $code" }
