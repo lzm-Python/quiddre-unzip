@@ -71,10 +71,16 @@ jobs:
           $notes += "`n`n---`n" + ($diag -join "`n")
           $notes | Set-Content 'NOTES.md' -Encoding UTF8
 
-          # 先写说明，后面哪步炸了都能从说明里看到诊断
+          # 先写带诊断的说明，后面哪步炸了都能从说明里看到原因
           gh release edit $tag --notes-file NOTES.md 2>$null
           Write-Host "edit=$LASTEXITCODE"
 
           gh release upload $tag $asset USAGE.txt --clobber
-          Write-Host "upload=$LASTEXITCODE"
+          $up = $LASTEXITCODE
+          Write-Host "upload=$up"
+          if ($up -ne 0) { throw "上传失败，退出码 $up" }
+
+          # 上传成功就把说明改回干净版本
+          gh release edit $tag --title "Quiddre Unzip $ver" --notes-file USAGE.txt
+          Write-Host "clean=$LASTEXITCODE"
           exit 0
