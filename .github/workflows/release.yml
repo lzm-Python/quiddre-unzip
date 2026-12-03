@@ -23,13 +23,21 @@ jobs:
       - name: 生成应用图标
         shell: pwsh
         run: |
-          # 图标源图不入库，构建时从原始地址取回再生成 ico；取不到就跳过，不影响编译
+          # 图标源图不入库，构建时从原始地址取回再生成 ico；任何环节失败都只降级为无图标，不阻断编译
           try {
             Invoke-WebRequest 'https://aka.doubaocdn.com/s/sGbXb9hxaC' -OutFile 'assets/app-icon.png' -TimeoutSec 60
-            powershell -NoProfile -ExecutionPolicy Bypass -File assets/make-ico.ps1
+            $out = powershell -NoProfile -ExecutionPolicy Bypass -File assets/make-ico.ps1 2>&1 | Out-String
+            Write-Host $out
+            Write-Host "make-ico 退出码=$LASTEXITCODE"
           } catch {
             Write-Host "图标跳过：$($_.Exception.Message)"
           }
+          if (Test-Path 'src/App/app.ico') {
+            Write-Host "ico 已生成，$((Get-Item 'src/App/app.ico').Length) 字节"
+          } else {
+            Write-Host 'ico 缺失，这次按无图标打包'
+          }
+          exit 0
 
       - name: 构建
         shell: pwsh
