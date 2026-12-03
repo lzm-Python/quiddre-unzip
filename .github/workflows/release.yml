@@ -20,6 +20,17 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      - name: 生成应用图标
+        shell: pwsh
+        run: |
+          # 图标源图不入库，构建时从原始地址取回再生成 ico；取不到就跳过，不影响编译
+          try {
+            Invoke-WebRequest 'https://aka.doubaocdn.com/s/sGbXb9hxaC' -OutFile 'assets/app-icon.png' -TimeoutSec 60
+            powershell -NoProfile -ExecutionPolicy Bypass -File assets/make-ico.ps1
+          } catch {
+            Write-Host "图标跳过：$($_.Exception.Message)"
+          }
+
       - name: 构建
         shell: pwsh
         run: ./build.ps1
