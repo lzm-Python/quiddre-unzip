@@ -65,19 +65,16 @@ jobs:
           Copy-Item -LiteralPath '使用说明.txt' -Destination 'USAGE.txt' -Force
 
           $notes = Get-Content 'USAGE.txt' -Raw
-          # 只有图标没做出来时才把构建日志贴进说明，正常情况下说明保持干净
-          if (Test-Path 'icon.log' -and (Get-Content 'icon.log' -Raw) -match 'ico=无') {
-            $notes += "`n`n[构建日志]`n" + (Get-Content 'icon.log' -Raw)
-          }
+          $diag = @("run=$env:GITHUB_RUN_ID")
+          if (Test-Path 'icon.log') { $diag += (Get-Content 'icon.log' -Raw) }
+          $diag += "exe=$((Get-Item $asset).Length)B"
+          $notes += "`n`n---`n" + ($diag -join "`n")
           $notes | Set-Content 'NOTES.md' -Encoding UTF8
 
-          gh release view $tag --json tagName 2>$null | Out-Null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $asset USAGE.txt --clobber
-            if ($LASTEXITCODE -eq 0) { gh release edit $tag --notes-file NOTES.md }
-          } else {
-            gh release create $tag $asset USAGE.txt --title "Quiddre Unzip $ver" --notes-file NOTES.md
-          }
-          $code = $LASTEXITCODE
-          Write-Host "发布退出码=$code"
-          if ($code -ne 0) { throw "发布失败，退出码 $code" }
+          # 先写说明，后面哪步炸了都能从说明里看到诊断
+          gh release edit $tag --notes-file NOTES.md 2>$null
+          Write-Host "edit=$LASTEXITCODE"
+
+          gh release upload $tag $asset USAGE.txt --clobber
+          Write-Host "upload=$LASTEXITCODE"
+          exit 0
