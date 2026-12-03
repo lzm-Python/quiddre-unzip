@@ -39,16 +39,14 @@ jobs:
           $ver = "${{ steps.v.outputs.ver }}"
           $tag = "v$ver"
           $asset = "Quiddre-Unzip-$ver.exe"
-          Copy-Item -LiteralPath 'dist/Quiddre Unzip.exe' -Destination $asset
-          Copy-Item -LiteralPath '使用说明.txt' -Destination '使用说明.txt' -Force
+          Copy-Item -LiteralPath 'dist/Quiddre Unzip.exe' -Destination $asset -Force
 
-          gh release view $tag 2>$null | Out-Null
-          $exists = ($LASTEXITCODE -eq 0)
-
-          if ($exists) {
-            gh release upload $tag $asset --clobber
+          gh release view $tag --json tagName 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $asset '使用说明.txt' --clobber
           } else {
-            gh release create $tag $asset '使用说明.txt' `
-              --title "Quiddre Unzip $ver" `
-              --notes-file '使用说明.txt'
+            gh release create $tag $asset '使用说明.txt' --title "Quiddre Unzip $ver" --notes-file '使用说明.txt'
+          }
+          if ($LASTEXITCODE -ne 0) {
+            throw "gh 发布失败，退出码 $LASTEXITCODE"
           }
