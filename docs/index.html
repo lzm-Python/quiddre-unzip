@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiddre Unzip · 网页版</title>
+<meta name="description" content="拖进 ZIP 直接看内容，不上传、不联网、不需要安装。">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="bar">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="16.5" fill="none" stroke="#3B3E8F" stroke-width="3"/>
+      <path d="M20 3.5v33" stroke="#F5872E" stroke-width="0"/>
+      <path d="M27 27l6 7" stroke="#F5872E" stroke-width="4" stroke-linecap="round"/>
+      <rect x="16" y="10" width="3" height="4" fill="#F5872E"/>
+      <rect x="21" y="10" width="3" height="4" fill="#F5872E"/>
+      <rect x="16" y="15" width="3" height="4" fill="#F5872E"/>
+      <rect x="21" y="15" width="3" height="4" fill="#F5872E"/>
+      <rect x="16" y="20" width="3" height="3" fill="#F5872E"/>
+    </svg>
+    <div>
+      <b>Quiddre Unzip</b>
+      <span>网页版 · 纯本地解压</span>
+    </div>
+  </div>
+  <div class="meta" id="meta"></div>
+  <label class="search">
+    <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <input id="q" type="search" placeholder="搜索文件名" autocomplete="off">
+  </label>
+</header>
+
+<main id="stage">
+  <section class="drop" id="drop">
+    <div class="drop-inner">
+      <svg viewBox="0 0 64 64" class="drop-icon" aria-hidden="true">
+        <rect x="10" y="20" width="44" height="34" rx="4" fill="none" stroke="#3B3E8F" stroke-width="3"/>
+        <path d="M10 28h44" stroke="#3B3E8F" stroke-width="3"/>
+        <path d="M32 8v22M24 22l8 8 8-8" fill="none" stroke="#F5872E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <p class="drop-title">把 ZIP 拖到这里</p>
+      <p class="drop-sub">也可以点一下选文件。压缩包只在你的浏览器里解析，一个字节都不会上传。</p>
+      <button class="btn" id="pick" type="button">选择文件</button>
+      <input type="file" id="file" hidden>
+      <p class="drop-note">支持 ZIP / APK / JAR / DOCX / XLSX / PPTX / EPUB 等 ZIP 结构；加密包与 RAR、7Z 不处理。</p>
+    </div>
+  </section>
+
+  <section class="workspace" id="workspace" hidden>
+    <aside class="list">
+      <div class="list-head">
+        <span id="count"></span>
+        <button class="link" id="clear" type="button">换一个</button>
+      </div>
+      <div class="tree" id="tree"></div>
+    </aside>
+    <section class="view" id="view">
+      <div class="empty" id="empty">
+        <p>左边点一个文件看看</p>
+      </div>
+      <div class="preview" id="preview" hidden>
+        <div class="pv-head">
+          <div class="pv-name" id="pvName"></div>
+          <div class="pv-acts">
+            <button class="btn small" id="saveOne" type="button">保存这个</button>
+          </div>
+        </div>
+        <div class="pv-body" id="pvBody"></div>
+        <div class="pv-foot" id="pvFoot"></div>
+      </div>
+    </section>
+  </section>
+</main>
+
+<footer class="foot">
+  <span>解析内核自己写的 INFLATE，不引用第三方库。</span>
+  <span>源码：<a href="https://github.com/lzm-Python/quiddre-unzip" target="_blank" rel="noopener">github.com/lzm-Python/quiddre-unzip</a></span>
+</footer>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
