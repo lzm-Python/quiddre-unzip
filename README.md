@@ -4,8 +4,6 @@
 
 作者：lzm-Python
 
-下载：[Releases](https://github.com/lzm-Python/quiddre-unzip/releases/latest)
-
 ## 能做什么
 
 **解压（50 种以上）**
@@ -34,7 +32,7 @@
 
 - 拦截路径穿越（`../` 跳出目标目录）
 - 单文件与总量上限，防压缩炸弹
-- 拒绕解压到 Windows / System32 / Program Files
+- 拒绝解压到 Windows / System32 / Program Files
 - 先写临时文件再改名，失败不留半截文件
 
 ## 不能做什么
@@ -55,6 +53,21 @@
 
 格式识别先看文件头（魔数），魔数不认识再退回扩展名，所以改后缀的文件也能正常打开。
 
+## 网页版
+
+不用装东西，浏览器打开就能拖 ZIP 进去看内容，地址：
+
+https://lzm-python.github.io/quiddre-unzip/
+
+托管在 GitHub Pages，纯静态。压缩包不会上传，全部在浏览器内存里解析：读中央目录只取需要的片段，解压时才按需读数据区，所以几百 MB 的包也不会一上来就吃满内存。
+
+- 拖进 ZIP / APK / JAR / DOCX / XLSX / PPTX / EPUB，左侧出树，右侧预览
+- 文本直接看，UTF-8 与 GBK 自动识别；图片、PDF、音频、视频就地打开；其余给十六进制
+- 单个文件可保存，也可以一次性打包成新 ZIP 下载
+- 零依赖：`docs/zip.js` 里自己实现的 INFLATE，没有引 fflate、JSZip 之类
+
+网页版只处理 ZIP 结构（含 ZIP64），加密包、RAR、7Z 不做——那部分留给桌面版。
+
 ## 界面
 
 界面不引用任何位图资源：工具栏图标（打开、解压全部、解压选中、新建、APK、关于）全部由 `src/App/VectorIcons.cs` 用 GDI+ 矢量路径在运行时绘制，任意缩放不糊。唯一保留的图片是应用图标 `app.ico`。
@@ -66,7 +79,7 @@
 | 项 | 大小 |
 | --- | --- |
 | 发布前（含 WPF） | 68,653,818 B |
-| 发布后（剔除 WPF） | 51,188,298 B |
+| 发布后（剔除 WPF） | 51,188,290 B |
 
 剔除清单：`PresentationFramework`、`PresentationCore`、`WindowsBase`、`System.Xaml`、`System.Windows.Forms.Design`、`System.Design`、`System.Drawing.Design`、`UIAutomation*`、`wpfgfx_cor3`、`PenImc_cor3`、`D3DCompiler_47_cor3`、`vcruntime140_cor3`、`Microsoft.DiaSymReader.Native.amd64`。用 MSBuild 目标 `PruneUnusedRuntime` 在打包前从 `ResolvedFileToPublish` 移除，不启用 PublishTrimmed（WinForms 剪裁后启动即崩）。
 
@@ -98,7 +111,6 @@ src/Core          解压引擎、格式识别、APK 解析、MPQ/ZOO 读取
 src/App           WinForms 界面
 src/Probe         控制台自测
 tools/            构建时生成，放 7z.exe / 7z.dll（不入库）
-.github/          Release 自动构建
 ```
 
 ## 许可
