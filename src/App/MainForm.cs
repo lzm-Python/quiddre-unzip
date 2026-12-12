@@ -44,8 +44,27 @@ public sealed class MainForm : Form
         };
         DragDrop += (_, e) =>
         {
-            if (e.Data?.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0)
+            if (e.Data?.GetData(DataFormats.FileDrop) is not string[] files || files.Length == 0) return;
+
+            // 拖进来的是文件夹、或者不止一个东西，那就是要打包，直接开新建窗口
+            if (files.Length > 1 || Directory.Exists(files[0]))
+            {
+                CreateNew(files);
+                return;
+            }
+
+            // 单个文件：认得出是压缩包就打开，认不出就问一句
+            var fmt = FormatDb.Resolve(files[0]);
+            if (fmt.Kind != ReaderKind.Unsupported)
+            {
                 OpenArchive(files[0]);
+                return;
+            }
+
+            var r = MessageBox.Show(this,
+                $"“{Path.GetFileName(files[0])}”不是压缩包。\n\n要把它压起来吗？",
+                "Quiddre Unzip", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (r == DialogResult.Yes) CreateNew(files);
         };
 
         Shown += (_, _) =>
@@ -293,9 +312,9 @@ public sealed class MainForm : Form
         Cursor = busy ? Cursors.WaitCursor : Cursors.Default;
     }
 
-    private void CreateNew()
+    private void CreateNew(IEnumerable<string>? initial = null)
     {
-        using var f = new CreateForm();
+        using var f = new CreateForm(initial);
         f.ShowDialog(this);
     }
 
@@ -315,9 +334,10 @@ public sealed class MainForm : Form
 
     private void ShowAbout()
     {
+        string ver = Application.ProductVersion.Split('+')[0];
         MessageBox.Show(this,
-            "Quiddre Unzip 1.1\n\n免安装解压工具\n" +
-            "压缩：ZIP、TAR、TAR.GZ、GZ\n" +
+            $"Quiddre Unzip {ver}\n\n免安装解压工具\n" +
+            "压缩：ZIP、QUP、TAR、TAR.GZ、GZ（文件、文件夹都行）\n" +
             "解压：常见 50+ 格式\n" +
             "附加：APK 应用信息解析\n\n" +
             "本软件永久免费，不含广告。\n\n" +
