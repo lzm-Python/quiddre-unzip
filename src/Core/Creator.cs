@@ -12,12 +12,22 @@ public static class Creator
                               int level, IProgress<ProgressInfo>? progress, CancellationToken ct)
     {
         var files = Collect(sourcePaths);
-        long total = files.Sum(f => f.Length);
+        var real = files.Where(f => !f.IsDir).ToList();   // ZIP/TAR/GZ 现有的都不带目录条目
+        long total = real.Sum(f => f.Length);
         long done = 0;
         string tmp = outFile + ".qpart";
 
         try
         {
+            if (fmt == OutFormat.QuP)
+            {
+                // 自己一套流式写入，不占内存，直接落到 outFile
+                var items = files.Select(f => f.IsDir
+                    ? Formats.QuP.QuPItem.Dir(f.Relative)
+                    : Formats.QuP.QuPItem.File(f.Relative, f.FullPath, f.Length)).ToList();
+                Formats.QuP.QuPCreate.Create(outFile, items, progress, ct, level);
+                return;
+            }
             if (fmt == OutFormat.Zip)
             {
                 using var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None);
@@ -27,6 +37,12 @@ public static class Creator
                 {
                     ct.ThrowIfCancellationRequested();
                     i++;
+                    if (f.IsDir)
+                    {
+                        var de = zip.CreateEntry(f.Relative + "/", CompressionLevel.NoCompression);
+                        de.LastWriteTime = Directory.GetLastWriteTime(f.FullPath);
+                        continue;
+                    }
                     var entry = zip.CreateEntry(f.Relative, LevelOf(level));
                     entry.LastWriteTime = File.GetLastWriteTime(f.FullPath);
                     using (var dst = entry.Open())
@@ -34,32 +50,10 @@ public static class Creator
                         Copy(src, dst, total, ref done, f.Relative, progress, ct, i, files.Count);
                 }
             }
-            else if (fmt == OutFormat.QuP)
-            {
-                using var w = new Formats.QuP.QuPWriter();
-                int i = 0;
-                foreach (var f in files)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    i++;
-                    byte[] data = File.ReadAllBytes(f.FullPath);
-                    w.Add(f.Relative, data);
-                    done += data.Length;
-                    progress?.Report(new ProgressInfo
-                    {
-                        Current = f.Relative,
-                        Phase = "压缩",
-                        Percent = files.Count == 0 ? 100 : (int)Math.Min(99, i * 100L / files.Count),
-                        DoneBytes = done,
-                        TotalBytes = total
-                    });
-                }
-                File.WriteAllBytes(tmp, w.Build());
-            }
             else if (fmt == OutFormat.Gz)
             {
-                if (files.Count != 1) throw new InvalidOperationException("GZ 只能压单个文件");
-                var f = files[0];
+                if (real.Count != 1) throw new InvalidOperationException("GZ 只能压单个文件");
+                var f = real[0];
                 using var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None);
                 using var gz = new GZipStream(fs, CompressionLevel.Optimal, true);
                 using var src = File.OpenRead(f.FullPath);
@@ -70,7 +64,7 @@ public static class Creator
                 if (fmt == OutFormat.TarGz) progress?.Report(new ProgressInfo { Current = "打包中", Phase = "压缩", Percent = 0 });
                 using var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None);
                 Stream sink = fmt == OutFormat.TarGz ? new GZipStream(fs, CompressionLevel.Optimal, true) : fs;
-                try { WriteTar(sink, files, total, ref done, progress, ct); }
+                try { WriteTar(sink, real, total, ref done, progress, ct); }
                 finally { if (sink != fs) sink.Dispose(); }
             }
 
@@ -84,7 +78,7 @@ public static class Creator
         }
     }
 
-    private sealed record FItem(string FullPath, string Relative, long Length);
+    private sealed record FItem(string FullPath, string Relative, long Length, bool IsDir = false);
 
     private static List<FItem> Collect(IEnumerable<string> paths)
     {
@@ -96,6 +90,13 @@ public static class Creator
                 string root = Path.GetDirectoryName(Path.GetFullPath(p)) ?? "";
                 foreach (var file in Directory.EnumerateFiles(p, "*", SearchOption.AllDirectories))
                     list.Add(new FItem(file, Path.GetRelativePath(root, file).Replace('\\', '/'), new FileInfo(file).Length));
+
+                // 空目录也记下来，不然解出来少一层
+                foreach (var dir in Directory.EnumerateDirectories(p, "*", SearchOption.AllDirectories))
+                {
+                    if (!Directory.EnumerateFileSystemEntries(dir).Any())
+                        list.Add(new FItem(dir, Path.GetRelativePath(root, dir).Replace('\\', '/'), 0, true));
+                }
             }
             else if (File.Exists(p))
                 list.Add(new FItem(p, Path.GetFileName(p), new FileInfo(p).Length));
