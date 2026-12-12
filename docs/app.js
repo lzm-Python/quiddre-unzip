@@ -1,4 +1,5 @@
 import { ZipArchive, buildZip } from './zip.js';
+import { QuPArchive } from './qup.js';
 
 const $ = id => document.getElementById(id);
 const drop = $('drop'), fileInput = $('file'), workspace = $('workspace');
@@ -8,6 +9,7 @@ const pvName = $('pvName'), pvBody = $('pvBody'), pvFoot = $('pvFoot'), metaEl =
 
 let archive = null;
 let currentFile = null;
+let formatName = 'ZIP 压缩包';
 let selected = null;
 let saveAllBtn = null;
 
@@ -92,7 +94,14 @@ async function openFile(file) {
   treeEl.innerHTML = '';
 
   try {
-    archive = await new ZipArchive(file.size, readFactory(file)).open();
+    // 先读头 4 字节认格式，QUP 看魔数，其余交给 ZIP 解析
+    const head = await file.slice(0, 4).arrayBuffer();
+    const h = new Uint8Array(head);
+    const isQuP = h[0] === 0x51 && h[1] === 0x55 && h[2] === 0x50 && h[3] === 0x31;
+    formatName = isQuP ? 'QUP 压缩包' : 'ZIP 压缩包';
+    archive = isQuP
+      ? await new QuPArchive(file.size, readFactory(file)).open()
+      : await new ZipArchive(file.size, readFactory(file)).open();
   } catch (e) {
     drop.hidden = false;
     workspace.hidden = true;
@@ -102,10 +111,10 @@ async function openFile(file) {
 
   const files = archive.entries.filter(e => !e.isDir);
   const rawSum = files.reduce((a, e) => a + e.size, 0);
-  const compSum = files.reduce((a, e) => a + e.compressedSize, 0);
+  const compSum = formatName.startsWith('QUP') ? (file.size || 0) : files.reduce((a, e) => a + e.compressedSize, 0);
   const ratio = rawSum ? Math.round((1 - compSum / rawSum) * 100) : 0;
 
-  metaEl.innerHTML = `<b>${escapeHtml(file.name)}</b> · ${files.length} 个文件 · 原始 ${fmtSize(rawSum)} · 压缩后 ${fmtSize(apparentSize(file))}${ratio > 0 ? ` · 省 ${ratio}%` : ''}`;
+  metaEl.innerHTML = `<b>${escapeHtml(file.name)}</b> · ${formatName} · ${files.length} 个文件 · 原始 ${fmtSize(rawSum)} · 压缩后 ${fmtSize(apparentSize(file))}${ratio > 0 ? ` · 省 ${ratio}%` : ''}`;
   countEl.textContent = `${files.length} 个文件`;
 
   buildSaveAll();
