@@ -320,7 +320,9 @@ public sealed class MainForm : Form
             "压缩：ZIP、TAR、TAR.GZ、GZ\n" +
             "解压：常见 50+ 格式\n" +
             "附加：APK 应用信息解析\n\n" +
-            "本软件永久免费，不含广告。",
+            "本软件永久免费，不含广告。\n\n" +
+            "© 2026 Quiddre (LZM). All Rights Reserved.\n" +
+            "本软件为 Quiddre 生态系统的一部分，遵循开源协议，30年不闭源。",
             "关于 Quiddre Unzip", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 }
