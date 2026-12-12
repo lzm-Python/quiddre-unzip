@@ -15,7 +15,9 @@ public sealed class CreateForm : Form
     private readonly Button _start = new();
     private CancellationTokenSource? _cts;
 
-    public CreateForm()
+    public CreateForm() : this(null) { }
+
+    public CreateForm(IEnumerable<string>? initial)
     {
         Text = "新建压缩包";
         Width = 720;
@@ -61,6 +63,10 @@ public sealed class CreateForm : Form
         Controls.Add(bottom);
         Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = 6 });
 
+        if (initial != null)
+            foreach (var p in initial)
+                if (!_files.Items.Contains(p)) _files.Items.Add(p);
+
         btnFile.Click += (_, _) =>
         {
             using var dlg = new OpenFileDialog { Multiselect = true, Title = "选择文件" };
@@ -69,7 +75,12 @@ public sealed class CreateForm : Form
         };
         btnDir.Click += (_, _) =>
         {
-            using var dlg = new FolderBrowserDialog { Description = "选择要打包的文件夹" };
+            using var dlg = new FolderBrowserDialog
+            {
+                Description = "选一个文件夹，里面的东西会连目录一起打包",
+                UseDescriptionForTitle = true,
+                ShowNewFolderButton = false
+            };
             if (dlg.ShowDialog(this) == DialogResult.OK) _files.Items.Add(dlg.SelectedPath);
         };
         btnDel.Click += (_, _) =>
