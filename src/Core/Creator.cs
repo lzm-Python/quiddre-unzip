@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Quiddre.Core;
 
-public enum OutFormat { Zip, Tar, TarGz, Gz }
+public enum OutFormat { Zip, QuP, Tar, TarGz, Gz }
 
 public static class Creator
 {
@@ -33,6 +33,28 @@ public static class Creator
                     using (var src = File.OpenRead(f.FullPath))
                         Copy(src, dst, total, ref done, f.Relative, progress, ct, i, files.Count);
                 }
+            }
+            else if (fmt == OutFormat.QuP)
+            {
+                using var w = new Formats.QuP.QuPWriter();
+                int i = 0;
+                foreach (var f in files)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    i++;
+                    byte[] data = File.ReadAllBytes(f.FullPath);
+                    w.Add(f.Relative, data);
+                    done += data.Length;
+                    progress?.Report(new ProgressInfo
+                    {
+                        Current = f.Relative,
+                        Phase = "压缩",
+                        Percent = files.Count == 0 ? 100 : (int)Math.Min(99, i * 100L / files.Count),
+                        DoneBytes = done,
+                        TotalBytes = total
+                    });
+                }
+                File.WriteAllBytes(tmp, w.Build());
             }
             else if (fmt == OutFormat.Gz)
             {
