@@ -8,6 +8,7 @@ public enum ReaderKind
     SevenZip,   // 调用随包 7z.exe
     Mpq,        // 自研 MPQ 读取
     Zoo,        // 自研 ZOO 读取
+    QuP,        // 自研 QUP 读取
     Vmdk,       // 自研 VMDK 读取
     Qcow2,      // 自研 QCOW2 读取
     Unsupported
@@ -20,6 +21,7 @@ public static class FormatDb
     public static readonly FormatInfo[] All =
     {
         new("ZIP 压缩包",        ReaderKind.Sharp,    ".zip"),
+        new("QUP 压缩包",        ReaderKind.QuP,      ".qup"),
         new("7Z 压缩包",         ReaderKind.Sharp,    ".7z"),
         new("RAR 压缩包",        ReaderKind.Sharp,    ".rar"),
         new("TAR 归档",          ReaderKind.Sharp,    ".tar"),
@@ -38,8 +40,7 @@ public static class FormatDb
         new("ZOO 归档",          ReaderKind.Zoo,      ".zoo"),
         new("MPQ 暴雪归档",      ReaderKind.Mpq,      ".mpq", ".w3x", ".w3m", ".sc2map"),
         new("VMDK 虚拟磁盘",     ReaderKind.Vmdk,     ".vmdk"),
-        new("QCOW2 虚拟磁盘",    ReaderKind.Qcow2,    ".qcow2", ".qcow"),
-        new("ISO 光盘镜像",      ReaderKind.SevenZip, ".iso"),
+        new("QCOW2 虚拟磁盘",    ReaderKind.Qcow2,    ".qcow2", ".qcow"),        new("ISO 光盘镜像",      ReaderKind.SevenZip, ".iso"),
         new("UDF 光盘镜像",      ReaderKind.SevenZip, ".udf"),
         new("CAB 微软压缩包",    ReaderKind.SevenZip, ".cab"),
         new("MSI 安装包",        ReaderKind.SevenZip, ".msi"),
@@ -110,6 +111,7 @@ public static class FormatDb
             if (n < 4) return null;
 
             if (buf[0] == 0x50 && buf[1] == 0x4B && buf[2] == 0x03 && buf[3] == 0x04) return Find("ZIP 压缩包");
+            if (buf[0] == 0x51 && buf[1] == 0x55 && buf[2] == 0x50 && buf[3] == 0x31) return Find("QUP 压缩包");
             if (buf[0] == 0x37 && buf[1] == 0x7A && buf[2] == 0xBC && buf[3] == 0xAF) return Find("7Z 压缩包");
             if (buf[0] == 0x52 && buf[1] == 0x61 && buf[2] == 0x72 && buf[3] == 0x21) return Find("RAR 压缩包");
             if (buf[0] == 0x1F && buf[1] == 0x8B) return Find("GZIP 压缩");
