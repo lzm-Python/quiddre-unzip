@@ -8,11 +8,17 @@ Quiddre Unzip 使用说明
 
 二、支持什么
 解压：ZIP、7Z、RAR、TAR、GZ、BZ2、XZ、ISO、CAB、MSI、WIM、DMG、CHM、
-      RPM、DEB、APK、JAR、IPA、DOCX、EPUB、MPQ、ZOO，
+      RPM、DEB、APK、JAR、IPA、DOCX、EPUB、MPQ、ZOO、QUP，
       以及 VHD、VHDX、VMDK、QCOW2 虚拟磁盘和 FAT、NTFS、EXT、APFS 分区镜像，
       一共 50 种以上。
-压缩：ZIP、TAR、TAR.GZ、GZ。
+压缩：ZIP、QUP、TAR、TAR.GZ、GZ。
 APK：打开 APK 后点“APK 信息”，能看到包名、版本、应用名、权限、入口页。
+
+二之一、QUP 是什么
+QUP 是本软件自建的压缩包格式，后缀 .qup，一包可以放多个文件、保留目录结构。
+容器是自研的，压缩算法用的是通用 DEFLATE，别的平台只要有 zlib 都能解。
+选“QUP（自家格式，更小）”打包，压缩率和 7z 极限模式基本在同一档。
+单次打包上限 512 MB，超过请改用 ZIP。
 
 三、注意
 1. 不能压 RAR，只能解。这是 RAR 官方的授权限制，压缩要装 WinRAR。
@@ -26,4 +32,5 @@ APK：打开 APK 后点“APK 信息”，能看到包名、版本、应用名�
 不需要时整个目录删掉就行。
 
 五、版本
-1.1.0  界面图标改矢量绘制，剔除多余运行时，单文件 68.6 MB → 51.2 MB，50+ 格式解压、4 种格式压缩、APK 信息解析
+1.1.0  首个版本，50+ 格式解压、4 种格式压缩、APK 信息解析
+1.2.0  加上自建的 QUP 格式：能压能解，网页版也能直接打开 .qup
