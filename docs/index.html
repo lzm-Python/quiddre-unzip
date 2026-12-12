@@ -42,11 +42,11 @@
         <path d="M10 28h44" stroke="#3B3E8F" stroke-width="3"/>
         <path d="M32 8v22M24 22l8 8 8-8" fill="none" stroke="#F5872E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-      <p class="drop-title">把 ZIP 拖到这里</p>
+      <p class="drop-title">把 ZIP 或 QUP 拖到这里</p>
       <p class="drop-sub">也可以点一下选文件。压缩包只在你的浏览器里解析，一个字节都不会上传。</p>
       <button class="btn" id="pick" type="button">选择文件</button>
-      <input type="file" id="file" hidden>
-      <p class="drop-note">支持 ZIP / APK / JAR / DOCX / XLSX / PPTX / EPUB 等 ZIP 结构；加密包与 RAR、7Z 不处理。</p>
+      <input type="file" id="file" accept=".zip,.qup" hidden>
+      <p class="drop-note">支持 ZIP / APK / JAR / DOCX / XLSX / PPTX / EPUB 等 ZIP 结构，以及自家 QUP 格式；加密包与 RAR、7Z 不处理。</p>
     </div>
   </section>
 
