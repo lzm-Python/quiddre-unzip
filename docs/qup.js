@@ -350,7 +350,7 @@ function writeU64(view, off, v) { view.setUint32(off, v >>> 0, true); view.setUi
 export function qupBuild(files) {
   let total = 0;
   for (const f of files) total += f.data.length;
-  if (total > 512 * 1024 * 1024) throw new Error('一次打包别超过 512 MB');
+  if (total > 4 * 1024 * 1024 * 1024 * 1024) throw new Error('包太大');
 
   const all = new Uint8Array(total);
   const recs = [];
@@ -380,7 +380,7 @@ export function qupBuild(files) {
   let compTotal = 0;
   for (const b of blocks) compTotal += b.compSize;
 
-  const tableSize = recs.reduce((a, r) => a + 2 + encName.encode(r.name).length + 22, 0);
+  const tableSize = recs.reduce((a, r) => a + 2 + encName.encode(r.name).length + 20, 0);
   const size = HEADER + nBlocks * BLOCK_DESC + compTotal + tableSize;
   const out = new Uint8Array(size);
   const dv = new DataView(out.buffer);
@@ -469,7 +469,7 @@ export class QuPArchive {
       const size = td.getUint32(p, true) + td.getUint32(p + 4, true) * 4294967296; p += 8;
       const crc = td.getUint32(p, true); p += 4;
       this.entries.push({
-        name, isDir: false, encrypted: false,
+        name, isDir: name.endsWith('/'), encrypted: false,
         size, crc,
         compressedSize: size,
         method: this.blocks[bi] ? this.blocks[bi].method : 0,
@@ -481,10 +481,14 @@ export class QuPArchive {
     return this;
   }
 
-  // 解出某一块的原始数据（带缓存）
+  // 解出某一块的原始数据（带缓存，最多留 24 块，约 96 MB）
   async _raw(i) {
     if (!this._rawCache) this._rawCache = new Map();
-    if (this._rawCache.has(i)) return this._rawCache.get(i);
+    if (this._rawCache.has(i)) {
+      const hit = this._rawCache.get(i);
+      this._rawCache.delete(i); this._rawCache.set(i, hit);   // 挪到队尾，算最近用过
+      return hit;
+    }
     const b = this.blocks[i];
     const data = await this._read(b.offset, b.offset + b.compSize);
     let out;
@@ -493,6 +497,7 @@ export class QuPArchive {
     else throw new Error('未知压缩方式 ' + b.method);
     if (b.crc && crc32(out) !== b.crc) throw new Error('第 ' + (i + 1) + ' 块校验失败，文件可能损坏');
     this._rawCache.set(i, out);
+    if (this._rawCache.size > 24) this._rawCache.delete(this._rawCache.keys().next().value);
     return out;
   }
 
