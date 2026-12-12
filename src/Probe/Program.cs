@@ -11,6 +11,7 @@ string src = Path.Combine(root, "源文件");
 Directory.CreateDirectory(Path.Combine(src, "中文目录"));
 File.WriteAllText(Path.Combine(src, "你好.txt"), new string('中', 20000), Encoding.UTF8);
 File.WriteAllText(Path.Combine(src, "中文目录", "测试.txt"), "abc" + new string('x', 5000));
+Directory.CreateDirectory(Path.Combine(src, "空文件夹"));   // 空目录也要能打进去
 
 var sw = System.Diagnostics.Stopwatch.StartNew();
 
@@ -84,6 +85,18 @@ Check("QUP：创建包", () =>
     w.Add("随机的.bin", Rand(200_000));
     w.Add("空.txt", Array.Empty<byte>());
     w.BuildTo(Path.Combine(root, "csharp.qup"));
+    try { File.Copy(Path.Combine(root, "csharp.qup"), @"C:\Users\Administrator\AppData\Local\Temp\qzw-test\fromcs.qup", true); } catch { }
+});
+Check("QUP：级别 0 = 只存不压", () =>
+{
+    string p = Path.Combine(root, "store.qup");
+    Creator.Create(new[] { Path.Combine(src, "你好.txt") }, p, OutFormat.QuP, 0, null, default);
+    var r = Quiddre.Core.Formats.QuP.QuPReader.Open(p);
+    foreach (var e in r.Entries)
+        if (e.Method != Quiddre.Core.Formats.QuP.QuPFormat.MethodStore) throw new Exception("应该全 store，实际 method=" + e.Method);
+    var d = r.Read(r.Entries[0]);
+    if (d.Length != 60003) throw new Exception("大小不对");
+    Console.WriteLine($"      只存不压：{new FileInfo(p).Length} B，method 全是 0");
 });
 
 Check("QUP：读回自查", () =>
