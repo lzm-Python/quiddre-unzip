@@ -15,7 +15,16 @@ public sealed class QuPSource : IArchiveSource
     {
         _reader = reader;
         foreach (var e in reader.Entries)
-            Items.Add(new ArchiveItem { Path = e.Name.Replace('\\', '/'), Size = e.Size, IsDirectory = false, Modified = null });
+        {
+            bool isDir = e.Name.EndsWith("/") || e.Name.EndsWith("\\");
+            Items.Add(new ArchiveItem
+            {
+                Path = e.Name.Replace('\\', '/'),
+                Size = e.Size,
+                IsDirectory = isDir,
+                Modified = null
+            });
+        }
     }
 
     public static QuPSource Open(string path)
@@ -42,14 +51,20 @@ public sealed class QuPSource : IArchiveSource
         {
             ct.ThrowIfCancellationRequested();
             i++;
+            if (e.Name.EndsWith("/"))            // 空目录：建个目录就完事
+            {
+                try { Directory.CreateDirectory(Safety.Resolve(destDir, e.Name)); } catch (InvalidOperationException) { }
+                continue;
+            }
             if (selected != null && !selected.Contains(e.Name)) continue;
 
-            byte[] data = _reader.Read(e);
             string target = Safety.Resolve(destDir, e.Name);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.WriteAllBytes(target, data);
+            using (var dst = new FileStream(target + ".qpart", FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16))
+                _reader.ExtractTo(e, dst, ct);
+            File.Move(target + ".qpart", target, true);
 
-            done += data.Length;
+            done += e.Size;
             progress?.Report(new ProgressInfo
             {
                 Current = e.Name,
@@ -61,5 +76,5 @@ public sealed class QuPSource : IArchiveSource
         }
     }
 
-    public void Dispose() { }
+    public void Dispose() => _reader.Dispose();
 }
