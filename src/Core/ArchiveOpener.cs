@@ -22,6 +22,9 @@ public static class ArchiveOpener
             case ReaderKind.Zoo:
                 return Formats.Zoo.ZooSource.Open(path);
 
+            case ReaderKind.QuP:
+                return Formats.QuP.QuPSource.Open(path);
+
             case ReaderKind.Vmdk:
             case ReaderKind.Qcow2:
             case ReaderKind.SevenZip:
