@@ -36,7 +36,7 @@ public sealed class CreateForm : Form
         var bottom = new Panel { Dock = DockStyle.Bottom, Height = 128, Padding = new Padding(12, 6, 12, 8) };
         var l1 = new Label { Text = "格式", Left = 12, Top = 10, Width = 40 };
         _format.Left = 56; _format.Top = 6; _format.Width = 160; _format.DropDownStyle = ComboBoxStyle.DropDownList;
-        _format.Items.AddRange(new object[] { "ZIP（兼容优先）", "TAR.GZ（Linux）", "TAR（不压缩）", "GZ（单文件）" });
+        _format.Items.AddRange(new object[] { "ZIP（兼容优先）", "QUP（自家格式，更小）", "TAR.GZ（Linux）", "TAR（不压缩）", "GZ（单文件）" });
         _format.SelectedIndex = 0;
 
         var l2 = new Label { Text = "级别", Left = 236, Top = 10, Width = 40 };
@@ -78,7 +78,7 @@ public sealed class CreateForm : Form
         };
         browse.Click += (_, _) =>
         {
-            string ext = _format.SelectedIndex switch { 1 => ".tar.gz", 2 => ".tar", 3 => ".gz", _ => ".zip" };
+            string ext = _format.SelectedIndex switch { 1 => ".qup", 2 => ".tar.gz", 3 => ".tar", 4 => ".gz", _ => ".zip" };
             using var dlg = new SaveFileDialog { Filter = $"压缩包|*{ext}", FileName = "新建压缩包" + ext };
             if (dlg.ShowDialog(this) == DialogResult.OK) _out.Text = dlg.FileName;
         };
@@ -92,12 +92,13 @@ public sealed class CreateForm : Form
 
         OutFormat fmt = _format.SelectedIndex switch
         {
-            1 => OutFormat.TarGz,
-            2 => OutFormat.Tar,
-            3 => OutFormat.Gz,
+            1 => OutFormat.QuP,
+            2 => OutFormat.TarGz,
+            3 => OutFormat.Tar,
+            4 => OutFormat.Gz,
             _ => OutFormat.Zip
         };
-        if (fmt != OutFormat.Zip && _format.SelectedIndex == 3 && _files.Items.Count != 1)
+        if (fmt == OutFormat.Gz && _files.Items.Count != 1)
         {
             MessageBox.Show(this, "GZ 只能压缩单个文件。", "Quiddre Unzip");
             return;
