@@ -4,7 +4,13 @@ using System.Text;
 
 namespace Quiddre.Core.Formats.External;
 
-/// <summary>调用随包的 7z.exe / 7za.exe，覆盖 ISO、CAB、WIM、MSI 等格式。</summary>
+/// <summary>
+/// 调用随包的 7z.exe，覆盖 7Z、XZ、ISO、CAB、WIM、MSI 等格式。
+///
+/// 为什么 7z 也走这里：SharpCompress 对 LZMA2 字典有 64 MB 上限，
+/// 而"极限"压缩（md=128m/256m）的 7z 包一解就报字典超限，
+/// 随包的 7z.exe 没有这个限制，深压的大包也能解。
+/// </summary>
 public sealed class SevenZipSource : IArchiveSource
 {
     private readonly string _exe;
@@ -68,7 +74,7 @@ public sealed class SevenZipSource : IArchiveSource
 
         foreach (var block in blocks)
         {
-            string? name = null, size = null, modified = null, folder = null;
+            string? name = null, size = null, modified = null, folder = null, attr = null;
             foreach (var line in block.Split('\n'))
             {
                 string t = line.Trim();
@@ -76,11 +82,14 @@ public sealed class SevenZipSource : IArchiveSource
                 else if (t.StartsWith("Size = ")) size = t[7..];
                 else if (t.StartsWith("Modified = ")) modified = t[11..];
                 else if (t.StartsWith("Folder = ")) folder = t[9..];
+                else if (t.StartsWith("Attributes = ")) attr = t[13..];
             }
             if (name == null || name.Length == 0) continue;
             if (name == _archive) continue;
 
-            bool isDir = folder?.StartsWith("+") == true;
+            // -ba 模式下 7z 不输出 Folder 行，目录只能靠 Attributes 首位 D 判断
+            bool isDir = folder?.StartsWith("+") == true ||
+                         (attr != null && attr.Length > 0 && (attr[0] == 'D' || attr[0] == 'd'));
             _items.Add(new ArchiveItem
             {
                 Path = name.Replace('\\', '/'),
@@ -88,25 +97,68 @@ public sealed class SevenZipSource : IArchiveSource
                 IsDirectory = isDir,
                 Modified = modified != null && DateTime.TryParse(modified, out var m) ? m : null
             });
-            if (isDir) continue;
         }
     }
 
-    public void Extract(string destDir, ISet<string>? selected, IProgress<ProgressInfo>? progress, CancellationToken ct)
+    public ExtractReport Extract(string destDir, ISet<string>? selected,
+                                 IProgress<ProgressInfo>? progress, CancellationToken ct)
     {
-        Directory.CreateDirectory(destDir);
-        var args = new List<string> { "x", "-y", "-sccUTF-8", "-o" + destDir, _archive };
+        Directory.CreateDirectory(EntryPath.LongSafe(Path.GetFullPath(destDir)));
+        var report = new ExtractReport();
+
+        // -bsp1：把百分比写到 stderr，能实时反映进度
+        var args = new List<string> { "x", "-y", "-bsp1", "-bso0", "-sccUTF-8", "-o" + destDir, _archive };
         if (selected != null)
             foreach (var s in selected) args.Add(s);
 
-        progress?.Report(new ProgressInfo { Current = "正在解压…", Percent = 0 });
-        var result = Run(args.ToArray(), ct);
-        progress?.Report(new ProgressInfo { Current = "完成", Percent = 100 });
+        progress?.Report(new ProgressInfo { Current = "正在解压…", Phase = "解压", Percent = 0 });
 
-        // 7-Zip 报错时抛出
-        if (result.Contains("ERROR:", StringComparison.OrdinalIgnoreCase) ||
-            result.Contains("Cannot open", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("解压失败：" + FirstError(result));
+        int last = 0;
+        var log = new StringBuilder();
+        Run(args.ToArray(), ct, line =>
+        {
+            log.AppendLine(line);
+            int pct = ParsePercent(line);
+            if (pct >= 0 && pct != last)
+            {
+                last = pct;
+                progress?.Report(new ProgressInfo
+                {
+                    Current = TrimProgressLine(line),
+                    Phase = "解压",
+                    Percent = Math.Clamp(pct, 0, 99)
+                });
+            }
+        });
+
+        string text = log.ToString();
+        if (text.Contains("ERROR:", StringComparison.OrdinalIgnoreCase) ||
+            text.Contains("Cannot open", StringComparison.OrdinalIgnoreCase) ||
+            text.Contains("Can not open", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("解压失败：" + FirstError(text));
+
+        report.Ok = Items.Count(i => !i.IsDirectory && (selected == null || selected.Contains(i.Path)));
+        report.Directories = Items.Count(i => i.IsDirectory);
+        progress?.Report(new ProgressInfo { Current = "完成", Phase = "解压", Percent = 100 });
+        return report;
+    }
+
+    private static int ParsePercent(string line)
+    {
+        int i = line.IndexOf('%');
+        if (i <= 0) return -1;
+        int start = i - 1;
+        while (start >= 0 && char.IsDigit(line[start])) start--;
+        if (start == i - 1) return -1;
+        return int.TryParse(line.AsSpan(start + 1, i - start - 1), out var v) ? v : -1;
+    }
+
+    private static string TrimProgressLine(string line)
+    {
+        string t = line.Replace("\b", "").Trim();
+        int i = t.IndexOf('%');
+        if (i >= 0) t = t[Math.Min(t.Length, i + 1)..].Trim();
+        return t.Length > 120 ? t[..120] : t;
     }
 
     public byte[] ReadEntry(string entryPath)
@@ -128,7 +180,8 @@ public sealed class SevenZipSource : IArchiveSource
         return ms.ToArray();
     }
 
-    private string Run(string[] args, CancellationToken? ct = null)
+    /// <summary>跑 7z。stdout / stderr 都用异步读，避免大输出把管道堵死。</summary>
+    private string Run(string[] args, CancellationToken? ct = null, Action<string>? onErrorLine = null)
     {
         var psi = new ProcessStartInfo(_exe)
         {
@@ -141,18 +194,32 @@ public sealed class SevenZipSource : IArchiveSource
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
 
-        using var p = Process.Start(psi)!;
-        string stdout = p.StandardOutput.ReadToEnd();
-        string err = p.StandardError.ReadToEnd();
-        while (!p.WaitForExit(300))
+        var stdout = new StringBuilder();
+        var stderr = new StringBuilder();
+
+        using var p = new Process { StartInfo = psi };
+        p.OutputDataReceived += (_, e) => { if (e.Data != null) { lock (stdout) stdout.AppendLine(e.Data); } };
+        p.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data == null) return;
+            lock (stderr) stderr.AppendLine(e.Data);
+            onErrorLine?.Invoke(e.Data);
+        };
+
+        p.Start();
+        p.BeginOutputReadLine();
+        p.BeginErrorReadLine();
+
+        while (!p.WaitForExit(200))
         {
             if (ct?.IsCancellationRequested == true)
             {
-                try { p.Kill(); } catch { }
+                try { p.Kill(true); } catch { }
                 throw new OperationCanceledException();
             }
         }
-        return stdout + "\n" + err;
+        p.WaitForExit();   // 等异步读取把剩余缓冲读完
+        return stdout + "\n" + stderr;
     }
 
     private static string FirstError(string text)
