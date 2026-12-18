@@ -65,10 +65,12 @@ public sealed class MpqSource : IArchiveSource
         long blockPos64 = blockPos;
         if (version >= 1 && headerSize >= 44)
         {
+            long hiBlock = BinaryPrimitives.ReadInt64LittleEndian(head.AsSpan(32));
             uint hashHi = BinaryPrimitives.ReadUInt32LittleEndian(head.AsSpan(40));
             uint blockHi = BinaryPrimitives.ReadUInt32LittleEndian(head.AsSpan(44));
             hashPos64 |= (long)hashHi << 32;
             blockPos64 |= (long)blockHi << 32;
+            if (hiBlock != 0) _ = hiBlock;
         }
         _sectorSize = 512u << blockShift;
 
@@ -219,9 +221,12 @@ public sealed class MpqSource : IArchiveSource
         throw new InvalidOperationException($"MPQ 压缩方式 0x{mask:X2} 暂不支持（需要 bzip2/pkware 支持）");
     }
 
-    public void Extract(string destDir, ISet<string>? selected, IProgress<ProgressInfo>? progress, CancellationToken ct)
+    public ExtractReport Extract(string destDir, ISet<string>? selected, IProgress<ProgressInfo>? progress, CancellationToken ct)
     {
-        Directory.CreateDirectory(destDir);
+        Directory.CreateDirectory(EntryPath.LongSafe(Path.GetFullPath(destDir)));
+        var report = new ExtractReport();
+        var gate = new ProgressGate(progress);
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int done = 0;
         int total = Items.Count(i => selected == null || selected.Contains(i.Path));
 
@@ -230,19 +235,33 @@ public sealed class MpqSource : IArchiveSource
             ct.ThrowIfCancellationRequested();
             if (selected != null && !selected.Contains(item.Path)) continue;
 
-            int index = _byPath[item.Path];
-            string target = Safety.Resolve(destDir, item.Path);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.WriteAllBytes(target, ReadBlockData(index));
+            string rel = EntryPath.Sanitize(item.Path);
+            if (rel.Length > 0)
+            {
+                try
+                {
+                    int index = _byPath[item.Path];
+                    string target = EntryPath.Combine(destDir, EntryPath.Unique(used, rel));
+                    string? parent = Path.GetDirectoryName(target);
+                    if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+                    File.WriteAllBytes(target, ReadBlockData(index));
+                    report.Ok++;
+                }
+                catch (OperationCanceledException) { report.Cancelled = true; throw; }
+                catch (Exception ex) { report.Fail(item.Path, ex.Message); }
+            }
+
             done++;
-            progress?.Report(new ProgressInfo
+            gate.Report(new ProgressInfo
             {
                 Current = item.Path,
+                Phase = "解压",
                 Percent = total == 0 ? 100 : done * 100 / total,
                 DoneBytes = done,
                 TotalBytes = total
             });
         }
+        return report;
     }
 
     public byte[] ReadEntry(string entryPath)
