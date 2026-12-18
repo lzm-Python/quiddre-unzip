@@ -352,8 +352,9 @@ public sealed class QuPReader : IDisposable
     }
 
     /// <summary>把某个条目直接流式写到硬盘上，文件多大都不进内存。</summary>
-    public void ExtractTo(QuPEntry e, Stream dst, CancellationToken ct = default)
+    public void ExtractTo(QuPEntry e, Stream dst, CancellationToken ct = default, byte[]? scratch = null)
     {
+        _ = scratch;
         long left = e.Size;
         int bi = e.BlockIndex;
         long pos = e.OffsetInBlock;
