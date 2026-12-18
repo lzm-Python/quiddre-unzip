@@ -86,9 +86,12 @@ public sealed class ZooSource : IArchiveSource
         }
     }
 
-    public void Extract(string destDir, ISet<string>? selected, IProgress<ProgressInfo>? progress, CancellationToken ct)
+    public ExtractReport Extract(string destDir, ISet<string>? selected, IProgress<ProgressInfo>? progress, CancellationToken ct)
     {
-        Directory.CreateDirectory(destDir);
+        Directory.CreateDirectory(EntryPath.LongSafe(Path.GetFullPath(destDir)));
+        var report = new ExtractReport();
+        var gate = new ProgressGate(progress);
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int done = 0;
         int total = _entries.Count(e => selected == null || selected.Contains(e.Name));
 
@@ -97,12 +100,23 @@ public sealed class ZooSource : IArchiveSource
             ct.ThrowIfCancellationRequested();
             if (selected != null && !selected.Contains(e.Name)) continue;
 
-            string target = Safety.Resolve(destDir, e.Name);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.WriteAllBytes(target, ReadData(e));
+            string rel = EntryPath.Sanitize(e.Name);
+            if (rel.Length == 0) continue;
+            try
+            {
+                string target = EntryPath.Combine(destDir, EntryPath.Unique(used, rel));
+                string? parent = Path.GetDirectoryName(target);
+                if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+                File.WriteAllBytes(target, ReadData(e));
+                report.Ok++;
+            }
+            catch (OperationCanceledException) { report.Cancelled = true; throw; }
+            catch (Exception ex) { report.Fail(e.Name, ex.Message); }
+
             done++;
-            progress?.Report(new ProgressInfo { Current = e.Name, Percent = total == 0 ? 100 : done * 100 / total });
+            gate.Report(new ProgressInfo { Current = e.Name, Phase = "解压", Percent = total == 0 ? 100 : done * 100 / total });
         }
+        return report;
     }
 
     public byte[] ReadEntry(string entryPath)
