@@ -41,39 +41,74 @@ public sealed class QuPSource : IArchiveSource
         return _reader.Read(e);
     }
 
-    public void Extract(string destDir, ISet<string>? selected, IProgress<ProgressInfo>? progress, CancellationToken ct)
+    public ExtractReport Extract(string destDir, ISet<string>? selected,
+                                 IProgress<ProgressInfo>? progress, CancellationToken ct)
     {
-        Directory.CreateDirectory(destDir);
-        long total = _reader.Entries.Sum(e => e.Size);
+        Directory.CreateDirectory(EntryPath.LongSafe(Path.GetFullPath(destDir)));
+        var report = new ExtractReport();
+        var gate = new ProgressGate(progress);
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        long total = _reader.Entries.Sum(e => Math.Max(0, e.Size));
         long done = 0;
         int i = 0, count = _reader.Entries.Count;
+        var buf = new byte[1 << 16];
+
         foreach (var e in _reader.Entries)
         {
             ct.ThrowIfCancellationRequested();
             i++;
-            if (e.Name.EndsWith("/"))            // 空目录：建个目录就完事
+
+            bool isDir = e.Name.EndsWith("/") || e.Name.EndsWith("\\");
+            string rel = EntryPath.Sanitize(e.Name);
+            if (rel.Length == 0) continue;
+
+            try
             {
-                try { Directory.CreateDirectory(Safety.Resolve(destDir, e.Name)); } catch (InvalidOperationException) { }
-                continue;
+                if (isDir)
+                {
+                    string d = EntryPath.Combine(destDir, EntryPath.Unique(used, rel));
+                    Directory.CreateDirectory(d);
+                    report.Directories++;
+                    continue;
+                }
+
+                if (selected != null && !selected.Contains(e.Name)) continue;
+
+                string target = EntryPath.Combine(destDir, EntryPath.Unique(used, rel));
+                string? parent = Path.GetDirectoryName(target);
+                if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+
+                // 直接写目标文件：不落临时文件，大文件不会占双份空间
+                using (var dst = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16,
+                                                FileOptions.SequentialScan))
+                {
+                    _reader.ExtractTo(e, dst, ct, buf);
+                }
+                report.Ok++;
             }
-            if (selected != null && !selected.Contains(e.Name)) continue;
+            catch (OperationCanceledException) { report.Cancelled = true; throw; }
+            catch (Exception ex)
+            {
+                // 一个文件写不进去（名字怪、被占用、没权限）不该拖垮整包
+                report.Fail(e.Name, ex.Message);
+            }
 
-            string target = Safety.Resolve(destDir, e.Name);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            using (var dst = new FileStream(target + ".qpart", FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16))
-                _reader.ExtractTo(e, dst, ct);
-            File.Move(target + ".qpart", target, true);
-
-            done += e.Size;
-            progress?.Report(new ProgressInfo
+            done += Math.Max(0, e.Size);
+            gate.Report(new ProgressInfo
             {
                 Current = e.Name,
                 Phase = "解压",
-                Percent = total > 0 ? (int)Math.Min(100, done * 100 / total) : (int)(i * 100L / count),
+                Percent = total > 0
+                    ? (int)Math.Min(100, done * 100 / total)
+                    : (count > 0 ? (int)(i * 100L / count) : 100),
                 DoneBytes = done,
                 TotalBytes = total
             });
         }
+
+        gate.Report(new ProgressInfo { Phase = "解压", Percent = 100, DoneBytes = total, TotalBytes = total }, true);
+        return report;
     }
 
     public void Dispose() => _reader.Dispose();
