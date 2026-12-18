@@ -144,10 +144,14 @@ public sealed class ArchiveSession : IArchiveSource
         return total;
     }
 
-    public void Extract(string destDir, ISet<string>? selected,
-                        IProgress<ProgressInfo>? progress, CancellationToken ct)
+    public ExtractReport Extract(string destDir, ISet<string>? selected,
+                                 IProgress<ProgressInfo>? progress, CancellationToken ct)
     {
-        Directory.CreateDirectory(destDir);
+        Directory.CreateDirectory(EntryPath.LongSafe(Path.GetFullPath(destDir)));
+        var report = new ExtractReport();
+        var gate = new ProgressGate(progress);
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         long total = TotalSelectedBytes(selected);
         long done = 0;
         int count = 0;
@@ -161,48 +165,68 @@ public sealed class ArchiveSession : IArchiveSource
             string key = (entry.Key ?? "").Replace('\\', '/');
             if (selected != null && !selected.Contains(key)) continue;
 
-            string target = Safety.Resolve(destDir, key);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            string rel = EntryPath.Sanitize(key);
+            if (rel.Length == 0) continue;
 
-            long written = 0;
-            using (var input = entry.OpenEntryStream())
-            using (var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16))
+            string target;
+            try
             {
-                var buf = new byte[1 << 16];
-                int n;
-                while ((n = input.Read(buf, 0, buf.Length)) > 0)
+                target = EntryPath.Combine(destDir, EntryPath.Unique(used, rel));
+                string? parent = Path.GetDirectoryName(target);
+                if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+
+                long written = 0;
+                using (var input = entry.OpenEntryStream())
+                using (var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16,
+                                                   FileOptions.SequentialScan))
                 {
-                    ct.ThrowIfCancellationRequested();
-                    output.Write(buf, 0, n);
-                    written += n;
-                    done += n;
+                    var buf = new byte[1 << 16];
+                    int n;
+                    while ((n = input.Read(buf, 0, buf.Length)) > 0)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        output.Write(buf, 0, n);
+                        written += n;
+                        done += n;
 
-                    if (written > Safety.MaxSingleFileBytes || done > Safety.MaxTotalBytes)
-                        throw new InvalidOperationException("解压量超过安全上限，已中止");
+                        if (written > Safety.MaxSingleFileBytes || done > Safety.MaxTotalBytes)
+                            throw new InvalidOperationException("解压量超过安全上限");
 
-                    if (progress != null && (written & 0xFFFFF) == 0)
-                        progress.Report(new ProgressInfo
-                        {
-                            Current = key,
-                            Percent = total > 0 ? (int)Math.Min(99, done * 100 / total) : 0,
-                            DoneBytes = done,
-                            TotalBytes = total
-                        });
+                        if ((written & 0xFFFFF) == 0)
+                            gate.Report(new ProgressInfo
+                            {
+                                Current = key,
+                                Phase = "解压",
+                                Percent = total > 0 ? (int)Math.Min(99, done * 100 / total) : 0,
+                                DoneBytes = done,
+                                TotalBytes = total
+                            });
+                    }
                 }
+                count++;
+                report.Ok++;
+
+                if (entry.LastModifiedTime.HasValue)
+                    try { File.SetLastWriteTime(target, entry.LastModifiedTime.Value); } catch { }
+            }
+            catch (OperationCanceledException) { report.Cancelled = true; throw; }
+            catch (Exception ex)
+            {
+                report.Fail(key, ex.Message);
             }
 
-            count++;
-            progress?.Report(new ProgressInfo
+            gate.Report(new ProgressInfo
             {
                 Current = key,
+                Phase = "解压",
                 Percent = totalCount == 0 ? 100 : (int)Math.Min(100, count * 100L / totalCount),
                 DoneBytes = done,
                 TotalBytes = total
             });
-
-            if (entry.LastModifiedTime.HasValue)
-                try { File.SetLastWriteTime(target, entry.LastModifiedTime.Value); } catch { }
         }
+
+        gate.Report(new ProgressInfo { Phase = "解压", Percent = 100, DoneBytes = total, TotalBytes = total }, true);
+        return report;
     }
 
     public byte[] ReadEntry(string entryPath)
