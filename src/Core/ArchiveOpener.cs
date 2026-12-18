@@ -28,7 +28,10 @@ public static class ArchiveOpener
             case ReaderKind.Vmdk:
             case ReaderKind.Qcow2:
             case ReaderKind.SevenZip:
-                return Formats.External.SevenZipSource.Open(path);
+                // 7z.exe 找不到时退回内置引擎，别把格式直接判死
+                if (Formats.External.SevenZipSource.FindEngine() != null)
+                    return Formats.External.SevenZipSource.Open(path);
+                return ArchiveSession.Open(path, password, legacy);
 
             default:
                 throw new InvalidOperationException("不支持的格式：" + fmt.Name);
