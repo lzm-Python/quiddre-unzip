@@ -146,6 +146,11 @@ tools/            构建时生成，放 7z.exe / 7z.dll（不入库）
 - 7-Zip 25.01（GNU LGPL，含 unRAR 限制条款，仅用于解压 RAR，不用于生成 RAR）
 - 自研的 AXML/ARSC 解析、MPQ 读取、ZOO 读取、TAR 写入
 
+## 1.6.0 变更
+
+- 新增 Godot 引擎的 `.pck` 资源包（自研解析，不走 7-Zip）：认 `GDPC` 魔数，v1（Godot 3）与 v2（Godot 4）两套表结构都支持，`rel_filebase` 标志、路径 4 字节补齐、每条 MD5/flags 都按规范读；加密包（flags bit0）直接报“要用作者给的密钥”，不乱解。
+- 包里带 `res://` 前缀的路径落地时会去掉，解出来就是 `icon.png`、`scenes/main.tscn` 这种能直接用。
+- 实测：自建 v2（4.2.1）与 v1（Godot 3）两个样例包，各 3 个条目（3 KB 图 / 34 B 文本 / 100 KB 二进制），条目名与大小全对，解出 3/3 且 SHA256 与原始数据一致。
 ## 1.5.3 变更
 
 - 分卷包合并读取：点到 `.002` `.r01` `.z03` `.part2.rar` `.part10.rar` 任意一卷，自动回卷首（`.001` / 同名 `.rar` / 同名 `.zip` / `.part1.rar`），合并交给 7-Zip。`part10 → part1`、`part02 → part01` 两种命名都认。
