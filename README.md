@@ -146,6 +146,12 @@ tools/            构建时生成，放 7z.exe / 7z.dll（不入库）
 - 7-Zip 25.01（GNU LGPL，含 unRAR 限制条款，仅用于解压 RAR，不用于生成 RAR）
 - 自研的 AXML/ARSC 解析、MPQ 读取、ZOO 读取、TAR 写入
 
+## 1.5.0 变更
+
+- 补齐 ZIP 家族：`.aab`（安卓 App Bundle）、`.obb`（安卓数据包）、`.ipsw`（iOS 固件）、`.msix / .appx / .msixbundle / .appxbundle`（Windows 商店包）、`.xpi`（火狐扩展）、`.mcpack / .mcworld / .mcaddon`（Minecraft 基岩版资源包/世界/整合包）、`.apkg`（Anki 卡片包）、`.pages / .numbers / .key`（iWork 文档包）。
+- 这类文件本质都是 zip，以前要么被当成普通 ZIP 打开、要么干脆不认；现在按扩展名给出正确类型名（头部显示“Minecraft 基岩包”“AAB 安卓应用包”等），列表图标也统一到三层蓝紫那枚。
+- `FormatDb.Resolve` 改了一处判断顺序：zip 魔数只能证明“这是个 zip”，具体是 aab 还是 msix 由扩展名说了算，避免所有 ZIP 家族都被写成“ZIP 压缩包”。
+- 关联图标的范围跟着扩到 `.aab .obb .ipsw .msix .appx .xpi .mcpack .mcworld .mcaddon .apkg`。
 ## 1.4.2 变更
 
 - 新增 `QUP-SPEC.md`：QUP1 的完整二进制规范，文件头、块描述表、文件表、CRC、压缩方式编号、读写端要求、最小读取伪代码都写清了，别的语言照着实现就能读 QUP。
