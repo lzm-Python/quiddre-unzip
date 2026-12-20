@@ -11,6 +11,7 @@ public enum ReaderKind
     QuP,        // 自研 QUP 读取
     Vmdk,       // 自研 VMDK 读取
     Qcow2,      // 自研 QCOW2 读取
+    Brotli,     // 自研 Brotli 单文件流
     Unsupported
 }
 
@@ -30,6 +31,8 @@ public static class FormatDb
         new("XZ 压缩",           ReaderKind.SevenZip, ".xz", ".txz"),
         new("LZMA 单文件",       ReaderKind.SevenZip, ".lzma"),
         new("LZIP 压缩",         ReaderKind.Sharp,    ".lz"),
+        new("COMPRESS 压缩",     ReaderKind.SevenZip, ".z", ".taz"),
+        new("BROTLI 压缩",       ReaderKind.Brotli,   ".br"),
         new("ZSTD 压缩",         ReaderKind.Sharp,    ".zst", ".tzst"),
         new("LZ4 压缩",          ReaderKind.Sharp,    ".lz4"),
         new("CPIO 归档",         ReaderKind.Sharp,    ".cpio"),
@@ -126,6 +129,7 @@ public static class FormatDb
             if (buf[0] == 0x42 && buf[1] == 0x5A && buf[2] == 0x68) return Find("BZIP2 压缩");
             if (buf[0] == 0xFD && buf[1] == 0x37 && buf[2] == 0x7A && buf[3] == 0x58) return Find("XZ 压缩");
             if (buf[0] == 0x28 && buf[1] == 0xB5 && buf[2] == 0x2F && buf[3] == 0xFD) return Find("ZSTD 压缩");
+            if (buf[0] == 0x1F && buf[1] == 0x9D) return Find("COMPRESS 压缩");
             if (buf[0] == 0x04 && buf[1] == 0x22 && buf[2] == 0x4D && buf[3] == 0x18) return Find("LZ4 压缩");
             if (buf[0] == 0x4D && buf[1] == 0x53 && buf[2] == 0x43 && buf[3] == 0x46) return Find("CAB 微软压缩包");
             if (buf[0] == 0x4D && buf[1] == 0x53 && buf[2] == 0x57 && buf[3] == 0x49) return Find("WIM 映像");
