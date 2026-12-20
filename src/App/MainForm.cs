@@ -331,7 +331,7 @@ public sealed class MainForm : Form
         using var dlg = new OpenFileDialog
         {
             Title = "打开压缩包",
-            Filter = "所有支持的格式|" + string.Join(";", FormatDb.ReadableExts().Select(x => "*" + x)) +
+            Filter = "所有支持的格式|" + string.Join(";", FormatDb.ReadableExts().Select(x => "*" + x)) + ";*.exe" +
                      "|所有文件|*.*"
         };
         if (dlg.ShowDialog(this) == DialogResult.OK) OpenArchive(dlg.FileName);
