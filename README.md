@@ -146,6 +146,19 @@ tools/            构建时生成，放 7z.exe / 7z.dll（不入库）
 - 7-Zip 25.01（GNU LGPL，含 unRAR 限制条款，仅用于解压 RAR，不用于生成 RAR）
 - 自研的 AXML/ARSC 解析、MPQ 读取、ZOO 读取、TAR 写入
 
+## 1.6.3 变更
+
+- 新增 Unity WebGL 的 `.unityweb`：外壳是 gzip 就按 gzip 剥，不是就按 brotli 剥（这个格式没有自己的魔数，只能按扩展名先接住，免得跟普通 `.gz` 撞车）。
+- 剥完先看是不是 `UnityFS`——是的话直接按资源包列目录、按条目解；不是（`.data` / `.wasm` / `.js` 这些）就当单文件交出来，名字取掉 `.unityweb` 后缀。
+- 中间结果落临时文件，关掉即删，不留在硬盘上。
+- 实测三条：gzip 外壳的 bundle（2 条 Assets）→ 解出 2/2；brotli 外壳的同一份 bundle → 解出 2/2；gzip 装纯文本 → 单条 `纯文本`，3,100 B。
+## 1.6.2 变更
+
+- 新增 Unity 的 AssetBundle（`UnityFS`）：认 8 字节头魔数，不靠扩展名，`.bundle`、`.assetbundle` 这些通用后缀的普通文件不会被误认成资源包。
+- 块表按规范解（不压缩 / LZ4 / LZ4HC / LZMA），块表在文件头（`0x80` 位为 0）和文件尾（`0x80` 为 1）两种情况都支持；目录里对齐按“当前位置补到 4 字节”处理，和主流工具一致。
+- 数据块打开时按序解到临时文件（`FileOptions.DeleteOnClose`），取文件就是按偏移切片，内存只跟缓冲区有关；大包不会整包读进内存。
+- LZ4 自己实现（裸块，含回指拷贝）；LZMA 块 .NET 没有现成解码器，补 13 字节 .lzma 头后交给随包 7-Zip 解。
+- 实测：自建两个 `UnityFS`（一个全不压缩、一个走 LZ4），各 2 条（320 B 文本 / 50 KB 二进制），解出 2/2，文本与 SHA256 全对；LZ4 回指路径另用 `abcd`+回指 4 的手写块单测，解出 `abcdabcdXY` 正确。
 ## 1.6.1 变更
 
 - 新增虚幻引擎 `.pak`（自研解析）：魔数 `5A 6F 12 E1` 在文件尾，先探尾巴再决定是不是 UE 包——Chrome 的 resources.pak、Quake 的 pak 不会被误认。
