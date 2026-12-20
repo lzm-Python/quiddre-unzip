@@ -25,6 +25,9 @@ public static class ArchiveOpener
             case ReaderKind.QuP:
                 return Formats.QuP.QuPSource.Open(path);
 
+            case ReaderKind.Brotli:
+                return Formats.Streams.BrotliSource.Open(path);
+
             case ReaderKind.Vmdk:
             case ReaderKind.Qcow2:
             case ReaderKind.SevenZip:
