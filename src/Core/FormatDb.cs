@@ -14,6 +14,8 @@ public enum ReaderKind
     Brotli,     // 自研 Brotli 单文件流
     GodotPck,   // 自研 Godot .pck 资源包
     UnrealPak,  // 自研 UE .pak 资源包
+    UnityBundle,// 自研 Unity AssetBundle
+    UnityWeb,   // .unityweb：剥 gzip/brotli 外壳
     Unsupported
 }
 
@@ -36,6 +38,8 @@ public static class FormatDb
         new("COMPRESS 压缩",     ReaderKind.SevenZip, ".z", ".taz"),
         new("BROTLI 压缩",       ReaderKind.Brotli,   ".br"),
         new("Godot 资源包",      ReaderKind.GodotPck, ".pck"),
+        new("Unity 资源包",      ReaderKind.UnityBundle, ".unity3d"),
+        new("Unity WebGL 数据",  ReaderKind.UnityWeb,   ".unityweb"),
         new("ZSTD 压缩",         ReaderKind.Sharp,    ".zst", ".tzst"),
         new("LZ4 压缩",          ReaderKind.Sharp,    ".lz4"),
         new("CPIO 归档",         ReaderKind.Sharp,    ".cpio"),
@@ -139,7 +143,8 @@ public static class FormatDb
             if (buf[0] == 0x1F && buf[1] == 0x9D) return Find("COMPRESS 压缩");
             if (buf[0] == 0x04 && buf[1] == 0x22 && buf[2] == 0x4D && buf[3] == 0x18) return Find("LZ4 压缩");
             if (buf[0] == 0x47 && buf[1] == 0x44 && buf[2] == 0x50 && buf[3] == 0x43) return Find("Godot 资源包");
-            if (buf[0] == 0x47 && buf[1] == 0x44 && buf[2] == 0x50 && buf[3] == 0x43) return Find("Godot 资源包");
+            if (buf[0] == (byte)'U' && buf[1] == (byte)'n' && buf[2] == (byte)'i' && buf[3] == (byte)'t' &&
+                buf[4] == (byte)'y' && buf[5] == (byte)'F' && buf[6] == (byte)'S') return Find("Unity 资源包");
             if (buf[0] == 0x4D && buf[1] == 0x53 && buf[2] == 0x43 && buf[3] == 0x46) return Find("CAB 微软压缩包");
             if (buf[0] == 0x4D && buf[1] == 0x53 && buf[2] == 0x57 && buf[3] == 0x49) return Find("WIM 映像");
             if (buf[0] == 0x4D && buf[1] == 0x50 && buf[2] == 0x51 && buf[3] == 0x1A) return Find("MPQ 暴雪归档");
@@ -169,6 +174,10 @@ public static class FormatDb
 
     public static FormatInfo Resolve(string path)
     {
+        // .unityweb 外壳是 gzip/brotli，光看魔数会跟 GZIP 撞车，先认扩展名
+        if (path.EndsWith(".unityweb", StringComparison.OrdinalIgnoreCase))
+            return new FormatInfo("Unity WebGL 数据", ReaderKind.UnityWeb, ".unityweb");
+
         // UE 的 .pak 没有文件头魔数，魔数在文件尾，得单独探一下
         if (path.EndsWith(".pak", StringComparison.OrdinalIgnoreCase) &&
             Formats.Unreal.UnrealPakSource.Probe(path) != null)
