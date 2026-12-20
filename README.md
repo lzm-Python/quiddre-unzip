@@ -146,6 +146,11 @@ tools/            构建时生成，放 7z.exe / 7z.dll（不入库）
 - 7-Zip 25.01（GNU LGPL，含 unRAR 限制条款，仅用于解压 RAR，不用于生成 RAR）
 - 自研的 AXML/ARSC 解析、MPQ 读取、ZOO 读取、TAR 写入
 
+## 1.5.1 变更
+
+- 新增 `.br`（Brotli）：用 .NET 自带 Brotli 流解，打开时流式解到临时文件拿长度，之后按条目读、按条目取，内存只跟缓冲区有关。1.91 MB 的样本（一半文本一半随机）解回来逐字节一致。
+- 新增 `.Z / .taz`（Unix compress）：交给随包 7-Zip 内核解，格式识别按魔数 `1F 9D`。说明一下：本机翻遍了没找到真正的 LZW `.Z` 样本（找到的那个 `NOTICES.Z` 其实是改名的 gzip），所以这条路只验到“识别正确 + 7-Zip 支持该格式”，端到端还没跑过；等有真实样本补测，补上以后不升版本号，直接写进这里的记录。
+- `.lzo / .lzop` 和 `.sit / .sitx` 这次没做：7-Zip 不支持这两种，我手上也没有可靠参考实现和样本，硬写出来只会是“看起来能打开、实际解错”，先不做。
 ## 1.5.0 变更
 
 - 补齐 ZIP 家族：`.aab`（安卓 App Bundle）、`.obb`（安卓数据包）、`.ipsw`（iOS 固件）、`.msix / .appx / .msixbundle / .appxbundle`（Windows 商店包）、`.xpi`（火狐扩展）、`.mcpack / .mcworld / .mcaddon`（Minecraft 基岩版资源包/世界/整合包）、`.apkg`（Anki 卡片包）、`.pages / .numbers / .key`（iWork 文档包）。
