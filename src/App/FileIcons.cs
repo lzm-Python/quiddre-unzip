@@ -18,7 +18,8 @@ internal static class FileIcons
     {
         ".zip", ".zipx", ".rar", ".7z", ".qup", ".tar", ".tgz", ".gz",
         ".xz", ".bz2", ".zst", ".iso", ".cab", ".wim", ".dmg", ".chm", ".rpm", ".deb",
-        ".aab", ".obb", ".ipsw", ".msix", ".appx", ".xpi", ".mcpack", ".mcworld", ".mcaddon", ".apkg"
+        ".aab", ".obb", ".ipsw", ".msix", ".appx", ".xpi", ".mcpack", ".mcworld", ".mcaddon", ".apkg",
+        ".z", ".taz", ".br"
     };
 
     private static readonly int[] Sizes = { 16, 20, 24, 32, 48, 64, 128, 256 };
