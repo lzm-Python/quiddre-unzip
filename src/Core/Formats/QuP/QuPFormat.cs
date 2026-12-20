@@ -16,7 +16,7 @@ namespace Quiddre.Core.Formats.QuP;
 //   块描述 × 块数，每 16 字节：rawSize u32 | compSize u32 | method u8 | pad3 | crc32 u32
 //   块数据，紧密排列
 //   文件表：nameLen u16 | name(UTF-8) | blockIndex u32 | offsetInBlock u32 | size u64 | crc32 u32
-//   （每条 = 2 + 名字字节 + 20）
+//   （每条 = 2 + 名字字节 + 20，尾部没有额外填充）
 //
 // 压缩算法用标准 DEFLATE（method 1），压不小就退化成原样存（method 0）。
 // 容器自建、算法标准 —— 任何带 zlib 的平台都能读，换算法只需加一个 method 号。
@@ -103,7 +103,7 @@ public sealed class QuPWriter : IDisposable
         foreach (var b in blocks) compTotal += b.Payload.Length;
 
         long tableSize = 0;
-        foreach (var r in recs) tableSize += 2 + Encoding.UTF8.GetByteCount(r.Name) + 22;
+        foreach (var r in recs) tableSize += 2 + Encoding.UTF8.GetByteCount(r.Name) + 20;
 
         long size = QuPFormat.HeaderSize + (long)nBlocks * QuPFormat.BlockDescSize + compTotal + tableSize;
         var outBuf = new byte[size];
