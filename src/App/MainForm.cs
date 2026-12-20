@@ -23,7 +23,7 @@ public sealed class MainForm : Form
     private readonly ArchiveList _list = new();
     private StatusPanel _status = null!;
 
-    private FlatButton _btnOpen, _btnAll, _btnSel, _btnNew, _btnApk, _btnAbout;
+    private FlatButton _btnOpen, _btnAll, _btnSel, _btnNew, _btnApk, _btnIcons, _btnAbout;
 
     private IArchiveSource? _source;
     private string? _currentPath;
@@ -124,12 +124,14 @@ public sealed class MainForm : Form
         _btnSel = new FlatButton("解压选中", "extractSel");
         _btnNew = new FlatButton("新建压缩包", "create", FlatButton.Kind.Soft);
         _btnApk = new FlatButton("APK 信息", "apk");
+        _btnIcons = new FlatButton("关联图标");
 
         _btnOpen.Click += Open_Click;
         _btnAll.Click += (_, _) => Extract(false);
         _btnSel.Click += (_, _) => Extract(true);
         _btnNew.Click += (_, _) => CreateNew();
         _btnApk.Click += (_, _) => ShowApk();
+        _btnIcons.Click += (_, _) => ApplyFileIcons();
 
         foreach (var b in new[] { _btnOpen, _btnAll, _btnSel })
         {
@@ -141,6 +143,8 @@ public sealed class MainForm : Form
         flow.Controls.Add(_btnNew);
         _btnApk.Margin = new Padding(0, 0, 4, 0);
         flow.Controls.Add(_btnApk);
+        _btnIcons.Margin = new Padding(0, 0, 4, 0);
+        flow.Controls.Add(_btnIcons);
 
         _btnAbout = new FlatButton("关于", "about");
         _btnAbout.Anchor = AnchorStyles.Top | AnchorStyles.Right;
@@ -265,7 +269,7 @@ public sealed class MainForm : Form
         _list.Columns.Add("名称", 560);
         _list.Columns.Add("大小", 110, HorizontalAlignment.Right);
         _list.Columns.Add("修改时间", 150, HorizontalAlignment.Left);
-        _list.Columns.Add("状态", 70, HorizontalAlignment.Left);
+        _list.Columns.Add("状态", 62, HorizontalAlignment.Left);
 
         // 用小图标列表把行高压到 30
         var spacer = new ImageList { ImageSize = new Size(1, 30) };
@@ -282,8 +286,8 @@ public sealed class MainForm : Form
 
     private void LayoutColumns()
     {
-        int fixedW = 110 + 150 + 70;
-        _list.Columns[0].Width = Math.Max(220, _list.ClientSize.Width - fixedW - 2);
+        int fixedW = 110 + 150 + 62;
+        _list.Columns[0].Width = Math.Max(200, _list.ClientSize.Width - fixedW - 24);
     }
 
     // ===== 状态栏 =====
@@ -607,6 +611,16 @@ public sealed class MainForm : Form
         new ApkInfoForm(info).ShowDialog(this);
     }
 
+    private void ApplyFileIcons()
+    {
+        var log = FileIcons.Install();
+        string msg = "已把 zip / zipx / rar / 7z / qup / tar / gz / xz / bz2 / zst / iso / cab / wim / dmg / chm / rpm / deb 这些压缩包的图标换成 Quiddre Unzip 的样式。`n`n" +
+                     "桌面或资源管理器没立刻变的话，按一下 F5，或者重启资源管理器。`n`n" +
+                     "图标文件：" + FileIcons.IconPath + "`n" +
+                     "只改图标，双击仍然按你原来的方式打开。";
+        MessageBox.Show(this, msg, "图标已更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
     private void ShowAbout()
     {
         string ver = Application.ProductVersion.Split('+')[0];
@@ -740,7 +754,7 @@ internal sealed class ArchiveList : ListView
 
         int c0 = Columns[0].Width;
         int indent = 12 + (row?.Depth ?? 0) * 16;
-        int size = 16;
+        int size = 22;
 
         var img = row?.IsDir == true
             ? VectorIcons.Get("folder", size, VectorIcons.FolderColor)
