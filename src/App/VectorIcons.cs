@@ -88,7 +88,20 @@ public static class VectorIcons
                 return ("arc_pure12", DmgColor);
             case ".chm":
                 return ("arc_pure12", ChmColor);
-            case ".rpm": case ".deb":
+            case ".aab": case ".obb":
+                return ("arc_pure12", PurpleColor);
+            case ".ipsw":
+                return ("arc_pure12", GrayColor);
+            case ".msix": case ".appx": case ".msixbundle": case ".appxbundle":
+                return ("arc_pure12", BlueColor);
+            case ".xpi":
+                return ("arc_pure12", PinkColor);
+            case ".mcpack": case ".mcworld": case ".mcaddon":
+                return ("arc_pure12", BzColor);
+            case ".apkg":
+                return ("arc_pure12", RarColor);
+            case ".pages": case ".numbers": case ".key":
+                return ("arc_pure12", DocColor);            case ".rpm": case ".deb":
                 return ("arc_pure12", PkgColor);
             case ".exe": case ".dll": case ".apk": case ".msi": case ".bat": case ".cmd": case ".sys":
                 return ("app", BlueColor);
