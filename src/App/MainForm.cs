@@ -332,7 +332,7 @@ public sealed class MainForm : Form
         {
             Title = "打开压缩包",
             Filter = "所有支持的格式|" + string.Join(";", FormatDb.ReadableExts().Select(x => "*" + x)) +
-                     ";*.exe;*.pak;*.001;*.r00;*.z01;*.part1.rar" +
+                     ";*.exe;*.pak;*.unity3d;*.unityweb;*.assetbundle;*.bundle;*.001;*.r00;*.z01;*.part1.rar" +
                      "|所有文件|*.*"
         };
         if (dlg.ShowDialog(this) == DialogResult.OK) OpenArchive(dlg.FileName);
