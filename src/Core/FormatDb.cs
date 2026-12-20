@@ -12,6 +12,7 @@ public enum ReaderKind
     Vmdk,       // 自研 VMDK 读取
     Qcow2,      // 自研 QCOW2 读取
     Brotli,     // 自研 Brotli 单文件流
+    GodotPck,   // 自研 Godot .pck 资源包
     Unsupported
 }
 
@@ -33,6 +34,7 @@ public static class FormatDb
         new("LZIP 压缩",         ReaderKind.Sharp,    ".lz"),
         new("COMPRESS 压缩",     ReaderKind.SevenZip, ".z", ".taz"),
         new("BROTLI 压缩",       ReaderKind.Brotli,   ".br"),
+        new("Godot 资源包",      ReaderKind.GodotPck, ".pck"),
         new("ZSTD 压缩",         ReaderKind.Sharp,    ".zst", ".tzst"),
         new("LZ4 压缩",          ReaderKind.Sharp,    ".lz4"),
         new("CPIO 归档",         ReaderKind.Sharp,    ".cpio"),
@@ -135,6 +137,8 @@ public static class FormatDb
             if (buf[0] == 0x28 && buf[1] == 0xB5 && buf[2] == 0x2F && buf[3] == 0xFD) return Find("ZSTD 压缩");
             if (buf[0] == 0x1F && buf[1] == 0x9D) return Find("COMPRESS 压缩");
             if (buf[0] == 0x04 && buf[1] == 0x22 && buf[2] == 0x4D && buf[3] == 0x18) return Find("LZ4 压缩");
+            if (buf[0] == 0x47 && buf[1] == 0x44 && buf[2] == 0x50 && buf[3] == 0x43) return Find("Godot 资源包");
+            if (buf[0] == 0x47 && buf[1] == 0x44 && buf[2] == 0x50 && buf[3] == 0x43) return Find("Godot 资源包");
             if (buf[0] == 0x4D && buf[1] == 0x53 && buf[2] == 0x43 && buf[3] == 0x46) return Find("CAB 微软压缩包");
             if (buf[0] == 0x4D && buf[1] == 0x53 && buf[2] == 0x57 && buf[3] == 0x49) return Find("WIM 映像");
             if (buf[0] == 0x4D && buf[1] == 0x50 && buf[2] == 0x51 && buf[3] == 0x1A) return Find("MPQ 暴雪归档");
