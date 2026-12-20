@@ -8,7 +8,8 @@ public static class ArchiveOpener
     public static IArchiveSource Open(string path, string? password = null, Encoding? legacy = null)
     {
         var fmt = FormatDb.Resolve(path);
-        string target = path;
+        // 分卷：点到 .002 / .r01 / .z03 / .part2.rar 都先回到第一卷
+        string target = Formats.Volumes.VolumeResolver.ToOpenable(path);
 
         switch (fmt.Kind)
         {
