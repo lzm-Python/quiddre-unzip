@@ -74,6 +74,14 @@ public static class FormatDb
         new("JAR 归档",          ReaderKind.Sharp,    ".jar", ".war", ".ear"),
         new("IPA 苹果安装包",    ReaderKind.Sharp,    ".ipa"),
         new("XAPK 安卓合集",     ReaderKind.Sharp,    ".xapk", ".apks", ".apkm"),
+        new("AAB 安卓应用包",    ReaderKind.Sharp,    ".aab"),
+        new("OBB 安卓数据包",    ReaderKind.Sharp,    ".obb"),
+        new("IPSW iOS 固件",     ReaderKind.Sharp,    ".ipsw"),
+        new("MSIX 应用包",       ReaderKind.Sharp,    ".msix", ".appx", ".msixbundle", ".appxbundle"),
+        new("XPI 火狐扩展",      ReaderKind.Sharp,    ".xpi"),
+        new("Minecraft 基岩包",  ReaderKind.Sharp,    ".mcpack", ".mcworld", ".mcaddon"),
+        new("Anki 卡片包",       ReaderKind.Sharp,    ".apkg"),
+        new("iWork 文档包",      ReaderKind.Sharp,    ".pages", ".numbers", ".key"),
         new("Office 文档包",     ReaderKind.Sharp,    ".docx", ".xlsx", ".pptx"),
         new("OpenDocument 包",   ReaderKind.Sharp,    ".odt", ".ods", ".odp"),
         new("EPUB 电子书",       ReaderKind.Sharp,    ".epub"),
@@ -148,6 +156,11 @@ public static class FormatDb
 
     public static FormatInfo Resolve(string path)
     {
-        return ByMagic(path) ?? ByExt(path) ?? new FormatInfo("未知格式", ReaderKind.Unsupported);
+        var magic = ByMagic(path);
+        var ext = ByExt(path);
+        // ZIP 家族：魔数只能看出是 zip，具体是 aab / ipsw / msix 还得看扩展名
+        if (ext != null && magic != null && magic.Name == "ZIP 压缩包" && ext.Kind == ReaderKind.Sharp)
+            return ext;
+        return magic ?? ext ?? new FormatInfo("未知格式", ReaderKind.Unsupported);
     }
 }
