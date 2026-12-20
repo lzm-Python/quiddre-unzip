@@ -99,6 +99,10 @@ public static class FormatDb
 
     public static FormatInfo? ByExt(string path)
     {
+        // 分卷（.001 / .r00 / .z01 / .part2.rar）先认，别让后面的扩展名规则抢走
+        if (Formats.Volumes.VolumeResolver.IsVolume(path))
+            return new FormatInfo(Formats.Volumes.VolumeResolver.Describe(path), ReaderKind.SevenZip, ".001");
+
         string lower = path.ToLowerInvariant();
         // 双后缀优先（.img.ntfs 之类）
         foreach (var f in All)
