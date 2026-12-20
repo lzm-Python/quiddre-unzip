@@ -8,33 +8,32 @@ public static class ArchiveOpener
     public static IArchiveSource Open(string path, string? password = null, Encoding? legacy = null)
     {
         var fmt = FormatDb.Resolve(path);
+        string target = path;
 
         switch (fmt.Kind)
         {
             case ReaderKind.Sharp:
-                if (path.EndsWith(".crx", StringComparison.OrdinalIgnoreCase))
-                    return ArchiveSession.Open(path, password, legacy);
-                return ArchiveSession.Open(path, password, legacy);
+                return ArchiveSession.Open(target, password, legacy);
 
             case ReaderKind.Mpq:
-                return Formats.Mpq.MpqSource.Open(path);
+                return Formats.Mpq.MpqSource.Open(target);
 
             case ReaderKind.Zoo:
-                return Formats.Zoo.ZooSource.Open(path);
+                return Formats.Zoo.ZooSource.Open(target);
 
             case ReaderKind.QuP:
-                return Formats.QuP.QuPSource.Open(path);
+                return Formats.QuP.QuPSource.Open(target);
 
             case ReaderKind.Brotli:
-                return Formats.Streams.BrotliSource.Open(path);
+                return Formats.Streams.BrotliSource.Open(target);
 
             case ReaderKind.Vmdk:
             case ReaderKind.Qcow2:
             case ReaderKind.SevenZip:
                 // 7z.exe 找不到时退回内置引擎，别把格式直接判死
                 if (Formats.External.SevenZipSource.FindEngine() != null)
-                    return Formats.External.SevenZipSource.Open(path);
-                return ArchiveSession.Open(path, password, legacy);
+                    return Formats.External.SevenZipSource.Open(target);
+                return ArchiveSession.Open(target, password, legacy);
 
             default:
                 throw new InvalidOperationException("不支持的格式：" + fmt.Name);
