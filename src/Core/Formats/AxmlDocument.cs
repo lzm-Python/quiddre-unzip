@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Quiddre.Core.Formats;
 
-/// <summary>Android 二进制 XML（AXML）解析器，用于读取 AndroidManifest.xml。
+/// <summary>Android 二进制 XML（AXML）解析器，用于读取 AndroidManifest.xml。</p>
 public sealed class AxmlDocument
 {
     public sealed class Element
