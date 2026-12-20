@@ -92,6 +92,8 @@ public static class VectorIcons
                 return ("arc_pure12", GzColor);
             case ".br":
                 return ("arc_pure12", ZstColor);
+            case ".pck":
+                return ("arc_pure12", PurpleColor);
             case ".aab": case ".obb":
                 return ("arc_pure12", PurpleColor);
             case ".ipsw":
