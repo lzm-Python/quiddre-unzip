@@ -25,6 +25,12 @@ public static class ArchiveOpener
             case ReaderKind.QuP:
                 return Formats.QuP.QuPSource.Open(target);
 
+            case ReaderKind.UnityWeb:
+                return Formats.Unity.UnityWebSource.Open(target);
+
+            case ReaderKind.UnityBundle:
+                return Formats.Unity.UnityBundleSource.Open(target);
+
             case ReaderKind.UnrealPak:
                 return Formats.Unreal.UnrealPakSource.Open(target);
 
