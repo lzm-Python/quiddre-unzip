@@ -160,6 +160,13 @@ public static class FormatDb
 
     public static FormatInfo Resolve(string path)
     {
+        // 自解压包：PE 外壳包着压缩流，靠扫签名认
+        if (path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            var sfx = Formats.External.SfxProbe.Probe(path);
+            if (sfx != null) return new FormatInfo(sfx, ReaderKind.SevenZip, ".exe");
+        }
+
         var magic = ByMagic(path);
         var ext = ByExt(path);
         // ZIP 家族：魔数只能看出是 zip，具体是 aab / ipsw / msix 还得看扩展名
