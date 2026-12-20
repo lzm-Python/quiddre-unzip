@@ -13,6 +13,7 @@ public enum ReaderKind
     Qcow2,      // 自研 QCOW2 读取
     Brotli,     // 自研 Brotli 单文件流
     GodotPck,   // 自研 Godot .pck 资源包
+    UnrealPak,  // 自研 UE .pak 资源包
     Unsupported
 }
 
@@ -168,6 +169,11 @@ public static class FormatDb
 
     public static FormatInfo Resolve(string path)
     {
+        // UE 的 .pak 没有文件头魔数，魔数在文件尾，得单独探一下
+        if (path.EndsWith(".pak", StringComparison.OrdinalIgnoreCase) &&
+            Formats.Unreal.UnrealPakSource.Probe(path) != null)
+            return new FormatInfo("UE Pak 资源包", ReaderKind.UnrealPak, ".pak");
+
         // 自解压包：PE 外壳包着压缩流，靠扫签名认
         if (path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
         {
