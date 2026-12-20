@@ -25,6 +25,9 @@ public static class ArchiveOpener
             case ReaderKind.QuP:
                 return Formats.QuP.QuPSource.Open(target);
 
+            case ReaderKind.UnrealPak:
+                return Formats.Unreal.UnrealPakSource.Open(target);
+
             case ReaderKind.GodotPck:
                 return Formats.Godot.GodotPckSource.Open(target);
 
