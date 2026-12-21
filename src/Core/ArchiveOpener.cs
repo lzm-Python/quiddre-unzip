@@ -40,6 +40,9 @@ public static class ArchiveOpener
             case ReaderKind.Brotli:
                 return Formats.Streams.BrotliSource.Open(target);
 
+            case ReaderKind.Lzop:
+                return Formats.Streams.LzopSource.Open(target);
+
             case ReaderKind.Vmdk:
             case ReaderKind.Qcow2:
             case ReaderKind.SevenZip:
