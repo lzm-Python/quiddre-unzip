@@ -51,8 +51,14 @@ public static class ArchiveOpener
                     return Formats.External.SevenZipSource.Open(target);
                 return ArchiveSession.Open(target, password, legacy);
 
+            case ReaderKind.StuffIt:
+                throw new NotSupportedException(
+                    "这是 Mac 上的 StuffIt 压缩（.sit/.sitx）。它的解码器有版权限制，这个版本能做到的是认出格式，" +
+                    "解压需要另装 StuffIt Expander 或 The Unarchiver。");
+
             default:
                 throw new InvalidOperationException("不支持的格式：" + fmt.Name);
         }
     }
 }
+
