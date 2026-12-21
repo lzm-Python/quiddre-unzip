@@ -98,6 +98,15 @@ public sealed class SevenZipSource : IArchiveSource
                 Modified = modified != null && DateTime.TryParse(modified, out var m) ? m : null
             });
         }
+
+        // 单流格式（.Z 这类）7z 只报一条"整包"，条目名就是压缩包自己，会被过滤掉，
+        // 结果列表是空的但又能解压。这里补一条占位条目，界面上才不会显示成空包。
+        if (_items.Count == 0)
+        {
+            string stem = Path.GetFileNameWithoutExtension(_archive);
+            if (stem.Length == 0) stem = "解压结果";
+            _items.Add(new ArchiveItem { Path = stem, Size = 0 });
+        }
     }
 
     public ExtractReport Extract(string destDir, ISet<string>? selected,
