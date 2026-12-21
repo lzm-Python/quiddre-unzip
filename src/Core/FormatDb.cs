@@ -16,6 +16,7 @@ public enum ReaderKind
     GodotPck,   // 自研 Godot .pck 资源包
     UnrealPak,  // 自研 UE .pak 资源包
     UnityBundle,// 自研 Unity AssetBundle
+    StuffIt,    // .sit/.sitx：只做识别，解压要版权库，这个版本不做
     UnityWeb,   // .unityweb：剥 gzip/brotli 外壳
     Unsupported
 }
@@ -56,6 +57,7 @@ public static class FormatDb
         new("UDF 光盘镜像",      ReaderKind.SevenZip, ".udf"),
         new("CAB 微软压缩包",    ReaderKind.SevenZip, ".cab"),
         new("MSI 安装包",        ReaderKind.SevenZip, ".msi"),
+        new("StuffIt 压缩（只识别）", ReaderKind.StuffIt, ".sit", ".sitx"),
         new("NSIS 安装包",       ReaderKind.SevenZip, ".exe.nsis"),
         new("CHM 帮助文档",      ReaderKind.SevenZip, ".chm"),
         new("WIM 映像",          ReaderKind.SevenZip, ".wim"),
@@ -154,6 +156,8 @@ public static class FormatDb
             if (buf[0] == 0x51 && buf[1] == 0x46 && buf[2] == 0x49 && buf[3] == 0xFB) return Find("QCOW2 虚拟磁盘");
             if (buf[0] == 0x4B && buf[1] == 0x44 && buf[2] == 0x4D && buf[3] == 0x56) return Find("VMDK 虚拟磁盘");
             if (buf[0] == 0xD0 && buf[1] == 0xCF && buf[2] == 0x11 && buf[3] == 0xE0) return Find("MSI 安装包");
+            if (buf[0] == (byte)'S' && buf[1] == (byte)'I' && buf[2] == (byte)'T' && buf[3] == (byte)'!') return Find("StuffIt 压缩（只识别）");
+            if (buf[0] == (byte)'S' && buf[1] == (byte)'t' && buf[2] == (byte)'u' && buf[3] == (byte)'f') return Find("StuffIt 压缩（只识别）");
 
             if (n > 262 && buf[257] == 'u' && buf[258] == 's' && buf[259] == 't' && buf[260] == 'a' && buf[261] == 'r')
                 return Find("TAR 归档");
@@ -200,3 +204,5 @@ public static class FormatDb
         return magic ?? ext ?? new FormatInfo("未知格式", ReaderKind.Unsupported);
     }
 }
+
+
