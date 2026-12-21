@@ -12,6 +12,7 @@ public enum ReaderKind
     Vmdk,       // 自研 VMDK 读取
     Qcow2,      // 自研 QCOW2 读取
     Brotli,     // 自研 Brotli 单文件流
+    Lzop,       // 自研 lzop（LZO1X）
     GodotPck,   // 自研 Godot .pck 资源包
     UnrealPak,  // 自研 UE .pak 资源包
     UnityBundle,// 自研 Unity AssetBundle
@@ -37,6 +38,7 @@ public static class FormatDb
         new("LZIP 压缩",         ReaderKind.Sharp,    ".lz"),
         new("COMPRESS 压缩",     ReaderKind.SevenZip, ".z", ".taz"),
         new("BROTLI 压缩",       ReaderKind.Brotli,   ".br"),
+        new("LZOP 压缩",         ReaderKind.Lzop,     ".lzo", ".lzop", ".tzo"),
         new("Godot 资源包",      ReaderKind.GodotPck, ".pck"),
         new("Unity 资源包",      ReaderKind.UnityBundle, ".unity3d"),
         new("Unity WebGL 数据",  ReaderKind.UnityWeb,   ".unityweb"),
