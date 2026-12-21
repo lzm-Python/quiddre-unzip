@@ -76,6 +76,8 @@ public static class VectorIcons
                 return ("arc_pure12", XzColor);
             case ".bz2": case ".tbz2":
                 return ("arc_pure12", BzColor);
+            case ".lzo": case ".lzop": case ".tzo":
+                return ("arc_pure12", ZstColor);
             case ".zst": case ".zstd":
                 return ("arc_pure12", ZstColor);
             case ".iso":
