@@ -146,6 +146,22 @@ tools/            构建时生成，放 7z.exe / 7z.dll（不入库）
 - 7-Zip 25.01（GNU LGPL，含 unRAR 限制条款，仅用于解压 RAR，不用于生成 RAR）
 - 自研的 AXML/ARSC 解析、MPQ 读取、ZOO 读取、TAR 写入
 
+## 1.6.4 变更
+
+拿真实文件回炉，把上一条"用自建样本验的"三处补掉了一大半：
+
+- Unity 资源包按真实文件重写了读法。之前自建样本按小端写，真实包一读就崩：头部 4 个整数、块表、目录表全是大端；节点名后面不补齐（补了就整体错一位，名字会被吃掉首字母）；新版 Unity 还把块表按 16 字节对齐、数据区再对齐一次，所以改成"从表头往后扫一小段，谁能解出合法表就用谁"，数据区起点也一样自动试。
+- `.unityweb` 剥完外壳如果是 `UnityWebData1.0` 容器，就按里面的文件表列条目，不再整包当一个文件。真实 `.data.unityweb` 里装的是 `data.unity3d`、`Il2CppData/Metadata/global-metadata.dat`、`boot.config` 这些。
+- `.Z` 用官方 Ncompress 5.1 生成的样本验过了：7-Zip 解出 5,520 B，MD5 与源文件一致。顺手修了单流格式列表为空的问题（`.Z` 以前能解但界面显示 0 个条目），现在补一条占位条目。
+
+实测（这次全是真实文件，不是自建样本）：
+
+- 真实 Unity 2019.4.4f1 资源包 1,042,611 B：列出 `globalgamemanagers` / `Resources/unity_builtin_extra` / `sharedassets0.assets` / `level0` / `resources.assets` 等 6 条，6/6 解出。
+- 真实 Unity 6000.3.10f1（Unity 6）资源包 169,044 B：5 条，5/5 解出。
+- 真实 `.data.unityweb` 两个（1,246,716 B / 1,568,100 B，brotli 外壳）：分别列出 6 条和 5 条，全解。
+- 官方 compress 生成的 `.Z`：识别为 COMPRESS，解出 5,520 B。
+
+仍然缺的：`.lzo`、`.sit/.sitx` 还是没做（本机装不上 lzop，也没有可靠的参考实现）；UE 的 `.pak` 只有自建样本，网上没找到能直接下载的真实 pak。
 ## 1.6.3 变更
 
 - 新增 Unity WebGL 的 `.unityweb`：外壳是 gzip 就按 gzip 剥，不是就按 brotli 剥（这个格式没有自己的魔数，只能按扩展名先接住，免得跟普通 `.gz` 撞车）。
