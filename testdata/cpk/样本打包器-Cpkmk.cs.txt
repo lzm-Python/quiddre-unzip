@@ -1,0 +1,155 @@
+using System.IO;
+using System.Text;
+
+// CPK 样本打包器：按 CriPakTools 的读取规格反着写（CPK 头 + UTF 表，TOC 表 + UTF 表，数据区）。
+// 只写「每行都存值」的列，够验证读取路径。
+static class Program
+{
+    record Col(string Name, int Type, int Size);
+    // Type 见 UTF 规范：4=u32, 6=u64, 0x0A=字符串, 0x02=u16
+
+    static readonly Col[] HeadCols =
+    {
+        new("TocOffset", 6, 8),
+        new("ContentOffset", 6, 8),
+        new("Files", 4, 4),
+        new("Align", 2, 2),
+    };
+
+    static readonly Col[] TocCols =
+    {
+        new("DirName", 0x0A, 4),
+        new("FileName", 0x0A, 4),
+        new("FileSize", 6, 8),
+        new("ExtractSize", 6, 8),
+        new("FileOffset", 6, 8),
+        new("ID", 4, 4),
+    };
+
+    static void Main(string[] args)
+    {
+        string src = args[0], outPath = args[1];
+        var files = Directory.GetFiles(src, "*", SearchOption.AllDirectories)
+                             .OrderBy(p => p, StringComparer.Ordinal).ToList();
+
+        var rows = new List<object[]>();
+        var datas = new List<byte[]>();
+        long cursor = 0;
+        int id = 0;
+        foreach (var f in files)
+        {
+            string rel = Path.GetRelativePath(src, f).Replace('\\', '/');
+            string dir = Path.GetDirectoryName(rel)?.Replace('\\', '/') ?? "";
+            if (dir.Length > 0) dir += "/";
+            var d = File.ReadAllBytes(f);
+            rows.Add(new object[] { dir, Path.GetFileName(rel), (ulong)d.Length, (ulong)d.Length, (ulong)cursor, (uint)id++ });
+            datas.Add(d);
+            cursor += d.Length;
+        }
+
+        const long contentOffset = 0x800;
+        // 先算 TOC 表大小，才知道 tocOffset；TOC 放在数据后面
+        long tocOffsetGuess = contentOffset + cursor;
+        tocOffsetGuess = (tocOffsetGuess + 0x7FF) & ~0x7FFL;
+
+        var headRow = new object[] { (ulong)tocOffsetGuess, (ulong)contentOffset, (uint)rows.Count, (ushort)0x800 };
+        var headUtf = BuildUtf(HeadCols, new List<object[]> { headRow });
+        var tocUtf = BuildUtf(TocCols, rows);
+
+        using var fs = new FileStream(outPath, FileMode.Create, FileAccess.Write);
+        var w = new BinaryWriter(fs);
+        // 1. CPK 头
+        WritePacket(w, "CPK ", headUtf);
+        // 2. 补到 0x800，写版权串
+        while (fs.Position < 0x800) w.Write((byte)0);
+        long keep = fs.Position;
+        fs.Seek(0x800 - 6, SeekOrigin.Begin);
+        w.Write(Encoding.ASCII.GetBytes("(c)CRI"));
+        fs.Seek(keep, SeekOrigin.Begin);
+        // 3. 数据区
+        foreach (var d in datas) w.Write(d);
+        // 4. 补齐到 TOC 位置
+        while (fs.Position < tocOffsetGuess) w.Write((byte)0);
+        // 5. TOC
+        WritePacket(w, "TOC ", tocUtf);
+        w.Flush();
+
+        Console.WriteLine("wrote " + outPath + " " + new FileInfo(outPath).Length + " B, files=" + rows.Count +
+                          ", contentOffset=0x" + contentOffset.ToString("X") + ", tocOffset=0x" + tocOffsetGuess.ToString("X"));
+    }
+
+    static void WritePacket(BinaryWriter w, string id, byte[] utf)
+    {
+        w.Write(Encoding.ASCII.GetBytes(id));
+        w.Write(0);
+        w.Write((long)utf.Length);
+        w.Write(utf);
+    }
+
+    /// <summary>UTF 表：16 字节头 + 4 字节表名 + 4 字节列数/行宽 + 4 字节行数 + 列定义 + 行数据 + 字符串池。</summary>
+    static byte[] BuildUtf(Col[] cols, List<object[]> rows)
+    {
+        int rowLen = cols.Sum(c => c.Size);
+        var strings = new MemoryStream();
+        var names = new Dictionary<string, int>();
+
+        int StringOff(string s)
+        {
+            if (names.TryGetValue(s, out int at)) return at;
+            at = (int)strings.Position;
+            strings.Write(Encoding.UTF8.GetBytes(s));
+            strings.WriteByte(0);
+            names[s] = at;
+            return at;
+        }
+
+        // 列名先进字符串池
+        var colNameOff = cols.Select(c => StringOff(c.Name)).ToArray();
+
+        var rowsBuf = new MemoryStream();
+        foreach (var r in rows)
+        {
+            for (int i = 0; i < cols.Length; i++)
+            {
+                object v = r[i];
+                switch (cols[i].Type)
+                {
+                    case 2: rowsBuf.Write(BitConverter.GetBytes(Convert.ToUInt16(v))); break;
+                    case 4: rowsBuf.Write(BitConverter.GetBytes(Convert.ToUInt32(v))); break;
+                    case 6: rowsBuf.Write(BitConverter.GetBytes(Convert.ToUInt64(v))); break;
+                    case 0x0A: rowsBuf.Write(BitConverter.GetBytes(StringOff((string)v))); break;
+                    default: throw new NotSupportedException();
+                }
+            }
+        }
+
+        const int headerLen = 0x20;             // @UTF + 4*4 + 表名 + 列数/行宽 + 行数
+        int colsLen = cols.Length * 5;
+        int rowsLen = rows.Count * rowLen;
+        int rowsOff = headerLen + colsLen;
+        int stringsOff = rowsOff + rowsLen;
+        int total = stringsOff + (int)strings.Length;
+
+        var ms = new MemoryStream();
+        var w = new BinaryWriter(ms);
+        w.Write(Encoding.ASCII.GetBytes("@UTF"));
+        w.Write(total);
+        w.Write(rowsOff - 8);
+        w.Write(stringsOff - 8);
+        w.Write(stringsOff - 8);                // 没有数据池，指向字符串池尾
+        w.Write(0);                             // 表名（空串 = 池首，通常就是 0）
+        w.Write((short)cols.Length);
+        w.Write((short)rowLen);
+        w.Write(rows.Count);
+        for (int i = 0; i < cols.Length; i++)
+        {
+            w.Write((byte)(0x50 | cols[i].Type));  // 每行都存 + 类型
+            w.Write(colNameOff[i]);
+        }
+        w.Write(rowsBuf.ToArray());
+        w.Write(strings.ToArray());
+        w.Flush();
+        if (ms.Length != total) throw new Exception("UTF 长度算错了: " + ms.Length + " vs " + total);
+        return ms.ToArray();
+    }
+}
