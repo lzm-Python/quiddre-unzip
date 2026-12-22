@@ -367,9 +367,10 @@ public sealed class MainForm : Form
         }
         catch (Exception ex)
         {
-            if (ex.Message == "PASSWORD") return;
+            if (ex is PasswordRequiredException) return;
             _status.Current = "打开失败";
-            MessageBox.Show(this, ex.Message, "Quiddre Unzip", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            string title = ex is ArchiveOpenException ? "打不开这个包" : "Quiddre Unzip";
+            MessageBox.Show(this, ex.Message, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
@@ -382,19 +383,21 @@ public sealed class MainForm : Form
 
     private IArchiveSource OpenWithPassword(string path, string? pwd)
     {
+        int tries = 0;
         while (true)
         {
             try
             {
-                return ArchiveOpener.Open(path, pwd);
+                // 带兜底链：专用解码 → 7-Zip 内核 → 通用解码，三跳都不成会抛带人话的 ArchiveOpenException
+                return ArchiveOpener.OpenSmart(path, pwd);
             }
-            catch (Exception ex) when (ex.Message.Contains("密码") || ex.Message == "PASSWORD")
+            catch (PasswordRequiredException)
             {
+                if (tries++ >= 3)
+                    throw new InvalidOperationException("密码连试三次都不对。确认一下密码，或者找发件人再要一份。");
                 string? input = PasswordDialog.Ask(this, Path.GetFileName(path));
                 if (input == null) throw new InvalidOperationException("已取消");
                 pwd = input;
-                if (ex.Message == "PASSWORD") continue;
-                return ArchiveOpener.Open(path, pwd);
             }
         }
     }
