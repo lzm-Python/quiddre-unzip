@@ -14,6 +14,8 @@ public enum ReaderKind
     Brotli,     // 自研 Brotli 单文件流
     Lzop,       // 自研 lzop（LZO1X）
     GodotPck,   // 自研 Godot .pck 资源包
+    Xp3,        // 自研 KiriKiri .xp3 资源包
+    Psarc,      // 自研 索尼 PSARC 归档
     UnrealPak,  // 自研 UE .pak 资源包
     UnityBundle,// 自研 Unity AssetBundle
     StuffIt,    // .sit/.sitx：只做识别，解压要版权库，这个版本不做
@@ -41,14 +43,16 @@ public static class FormatDb
         new("BROTLI 压缩",       ReaderKind.Brotli,   ".br"),
         new("LZOP 压缩",         ReaderKind.Lzop,     ".lzo", ".lzop", ".tzo"),
         new("Godot 资源包",      ReaderKind.GodotPck, ".pck"),
+        new("KiriKiri XP3 资源包", ReaderKind.Xp3,    ".xp3"),
+        new("PSARC 归档",        ReaderKind.Psarc,   ".psarc"),
         new("Unity 资源包",      ReaderKind.UnityBundle, ".unity3d"),
         new("Unity WebGL 数据",  ReaderKind.UnityWeb,   ".unityweb"),
         new("ZSTD 压缩",         ReaderKind.Sharp,    ".zst", ".tzst"),
         new("LZ4 压缩",          ReaderKind.Sharp,    ".lz4"),
         new("CPIO 归档",         ReaderKind.Sharp,    ".cpio"),
         new("AR 静态库",         ReaderKind.Sharp,    ".ar"),
-        new("ARJ 归档",          ReaderKind.Sharp,    ".arj"),
-        new("LHA/LZH 归档",      ReaderKind.Sharp,    ".lha", ".lzh"),
+        new("ARJ 归档",          ReaderKind.SevenZip, ".arj"),
+        new("LHA/LZH 归档",      ReaderKind.SevenZip, ".lha", ".lzh"),
         new("ARC 归档",          ReaderKind.Sharp,    ".arc"),
         new("ZOO 归档",          ReaderKind.Zoo,      ".zoo"),
         new("MPQ 暴雪归档",      ReaderKind.Mpq,      ".mpq", ".w3x", ".w3m", ".sc2map"),
@@ -204,5 +208,8 @@ public static class FormatDb
         return magic ?? ext ?? new FormatInfo("未知格式", ReaderKind.Unsupported);
     }
 }
+
+
+
 
 
