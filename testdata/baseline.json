@@ -1,0 +1,440 @@
+{
+  "Entries": [
+    {
+      "File": "compressZ/test_extract.tar.Z",
+      "Format": "COMPRESS 压缩",
+      "Items": [
+        {
+          "Path": "test_extract.tar",
+          "Size": 0,
+          "Md5": "559967580F8BB06E08CBA853D62632D2"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "cpk/real-cpk-content-relative-masked.cpk",
+      "Format": "CriWare CPK 资源包",
+      "Items": [
+        {
+          "Path": "movie/intro.usm",
+          "Size": 9000,
+          "Md5": "10AB07BD88850A910DE2AA0EDCF3D3BC"
+        },
+        {
+          "Path": "readme.txt",
+          "Size": 480,
+          "Md5": "4A2D5D7BA32C8AFE538FF7511A82AF2F"
+        },
+        {
+          "Path": "sound/se.bin",
+          "Size": 150000,
+          "Md5": "CFAB73993B6BA5C107E4F20AA7FAD937"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "cpk/real-cpk-toc-relative.cpk",
+      "Format": "CriWare CPK 资源包",
+      "Items": [
+        {
+          "Path": "movie/intro.usm",
+          "Size": 9000,
+          "Md5": "10AB07BD88850A910DE2AA0EDCF3D3BC"
+        },
+        {
+          "Path": "readme.txt",
+          "Size": 480,
+          "Md5": "4A2D5D7BA32C8AFE538FF7511A82AF2F"
+        },
+        {
+          "Path": "sound/se.bin",
+          "Size": 150000,
+          "Md5": "CFAB73993B6BA5C107E4F20AA7FAD937"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "cpk/thirdparty-cripaktools-written.cpk",
+      "Format": "CriWare CPK 资源包",
+      "Items": [
+        {
+          "Path": "movie/intro.usm",
+          "Size": 9000,
+          "Md5": "10AB07BD88850A910DE2AA0EDCF3D3BC"
+        },
+        {
+          "Path": "readme.txt",
+          "Size": 1840,
+          "Md5": "B6CBEE2A6B378AC56E70CDA78768A714"
+        },
+        {
+          "Path": "sound/se.bin",
+          "Size": 150000,
+          "Md5": "CFAB73993B6BA5C107E4F20AA7FAD937"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "lha/test_read_format_lha_header2.lzh",
+      "Format": "LHA/LZH 归档",
+      "Items": [
+        {
+          "Path": "file1",
+          "Size": 60,
+          "Md5": "9F348626C6A84B91537327656C98E113"
+        },
+        {
+          "Path": "file2",
+          "Size": 78,
+          "Md5": "CC38402D8B50F75CDB7279E90EE33B39"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "lha/test_read_format_lha_lh0.lzh",
+      "Format": "LHA/LZH 归档",
+      "Items": [
+        {
+          "Path": "file1",
+          "Size": 60,
+          "Md5": "9F348626C6A84B91537327656C98E113"
+        },
+        {
+          "Path": "file2",
+          "Size": 78,
+          "Md5": "CC38402D8B50F75CDB7279E90EE33B39"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "lha/test_read_format_lha_lh6.lzh",
+      "Format": "LHA/LZH 归档",
+      "Items": [
+        {
+          "Path": "file1",
+          "Size": 60,
+          "Md5": "9F348626C6A84B91537327656C98E113"
+        },
+        {
+          "Path": "file2",
+          "Size": 78,
+          "Md5": "CC38402D8B50F75CDB7279E90EE33B39"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "lha/test_read_format_lha_lh7.lzh",
+      "Format": "LHA/LZH 归档",
+      "Items": [
+        {
+          "Path": "file1",
+          "Size": 60,
+          "Md5": "9F348626C6A84B91537327656C98E113"
+        },
+        {
+          "Path": "file2",
+          "Size": 78,
+          "Md5": "CC38402D8B50F75CDB7279E90EE33B39"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "pak/real-ue425-v11-encrypted.pak",
+      "Format": "UE Pak 资源包",
+      "Items": [],
+      "Failed": 0,
+      "Error": "这个 Pak 的索引是加密的，需要密钥密码（Base64 的 32 字节，或 64 位十六进制）"
+    },
+    {
+      "File": "pak/real-ue425-v11-zlib.pak",
+      "Format": "UE Pak 资源包",
+      "Items": [
+        {
+          "Path": "QuiddreCmp/content/big.txt",
+          "Size": 108003,
+          "Md5": "3C27278228664DE1D4BF1178D8139F12"
+        },
+        {
+          "Path": "QuiddreCmp/content/semi.bin",
+          "Size": 400000,
+          "Md5": "D2835ADC57DE395C7E213AA3D118AAFD"
+        },
+        {
+          "Path": "QuiddreCmp/content/small.txt",
+          "Size": 29,
+          "Md5": "8A8C28BEF09BD88FA13E8C474C2A79D9"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "pak/real-ue425-v11.pak",
+      "Format": "UE Pak 资源包",
+      "Items": [
+        {
+          "Path": "QuiddreTest/content/data.bin",
+          "Size": 300000,
+          "Md5": "AF4F446EF900E46F90C161D887AF1278"
+        },
+        {
+          "Path": "QuiddreTest/content/hello.txt",
+          "Size": 1950,
+          "Md5": "2B8B528AEC838ED6967D1C52A9442533"
+        },
+        {
+          "Path": "QuiddreTest/content/note.md",
+          "Size": 11,
+          "Md5": "E4A49882E6D7558D54492E9D6A7463A2"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "psarc/real-ps14-zlib.psarc",
+      "Format": "PSARC 归档",
+      "Items": [
+        {
+          "Path": "textures/small.txt",
+          "Size": 11,
+          "Md5": "4931BA8502451004F766549F80C160B7"
+        },
+        {
+          "Path": "textures/big.bin",
+          "Size": 200000,
+          "Md5": "9F7D61EAD0CD35D0CE405374554A1E3C"
+        },
+        {
+          "Path": "readme.txt",
+          "Size": 960,
+          "Md5": "7D68DB162DC9255FF2A2142A3631B8D4"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "rar/test_rar_multivolume_single_file.part1.rar",
+      "Format": "RAR 压缩包",
+      "Items": [
+        {
+          "Path": "LibarchiveAddingTest.html",
+          "Size": 20111,
+          "Md5": "78943E839B05C89A973845DE122285A2"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "rar/test_rar_multivolume_single_file.part2.rar",
+      "Format": "RAR 压缩包",
+      "Items": [
+        {
+          "Path": "LibarchiveAddingTest.html",
+          "Size": 20111,
+          "Md5": "78943E839B05C89A973845DE122285A2"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "rar/test_rar_multivolume_single_file.part3.rar",
+      "Format": "RAR 压缩包",
+      "Items": [
+        {
+          "Path": "LibarchiveAddingTest.html",
+          "Size": 20111,
+          "Md5": "78943E839B05C89A973845DE122285A2"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "rar/test_read_format_rar5_multiarchive.part01.rar",
+      "Format": "RAR 压缩包",
+      "Items": [
+        {
+          "Path": "home/antek/temp/build/unrar5/libarchive/bin/bsdcat_test",
+          "Size": 144608,
+          "Md5": "88CBEE45DE33DC1471F7632ABECE1228"
+        },
+        {
+          "Path": "home/antek/temp/build/unrar5/libarchive/bin/bsdtar_test",
+          "Size": 365672,
+          "Md5": "874AA932ED9FCD7BD5E96911F64C814B"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "rar/test_read_format_rar5_multiarchive.part02.rar",
+      "Format": "RAR 压缩包",
+      "Items": [
+        {
+          "Path": "home/antek/temp/build/unrar5/libarchive/bin/bsdcat_test",
+          "Size": 144608,
+          "Md5": "88CBEE45DE33DC1471F7632ABECE1228"
+        },
+        {
+          "Path": "home/antek/temp/build/unrar5/libarchive/bin/bsdtar_test",
+          "Size": 365672,
+          "Md5": "874AA932ED9FCD7BD5E96911F64C814B"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "rar/test_read_format_rar5_multiarchive.part03.rar",
+      "Format": "RAR 压缩包",
+      "Items": [
+        {
+          "Path": "home/antek/temp/build/unrar5/libarchive/bin/bsdcat_test",
+          "Size": 144608,
+          "Md5": "88CBEE45DE33DC1471F7632ABECE1228"
+        },
+        {
+          "Path": "home/antek/temp/build/unrar5/libarchive/bin/bsdtar_test",
+          "Size": 365672,
+          "Md5": "874AA932ED9FCD7BD5E96911F64C814B"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "rar/test_read_format_rar5_multiarchive.part04.rar",
+      "Format": "RAR 压缩包",
+      "Items": [
+        {
+          "Path": "home/antek/temp/build/unrar5/libarchive/bin/bsdcat_test",
+          "Size": 144608,
+          "Md5": "88CBEE45DE33DC1471F7632ABECE1228"
+        },
+        {
+          "Path": "home/antek/temp/build/unrar5/libarchive/bin/bsdtar_test",
+          "Size": 365672,
+          "Md5": "874AA932ED9FCD7BD5E96911F64C814B"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "rar/test_read_format_rar5_multiarchive.part05.rar",
+      "Format": "RAR 压缩包",
+      "Items": [
+        {
+          "Path": "home/antek/temp/build/unrar5/libarchive/bin/bsdcat_test",
+          "Size": 144608,
+          "Md5": "88CBEE45DE33DC1471F7632ABECE1228"
+        },
+        {
+          "Path": "home/antek/temp/build/unrar5/libarchive/bin/bsdtar_test",
+          "Size": 365672,
+          "Md5": "874AA932ED9FCD7BD5E96911F64C814B"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "rar/test_read_format_rar5_multiarchive.part06.rar",
+      "Format": "RAR 压缩包",
+      "Items": [
+        {
+          "Path": "home/antek/temp/build/unrar5/libarchive/bin/bsdcat_test",
+          "Size": 144608,
+          "Md5": "88CBEE45DE33DC1471F7632ABECE1228"
+        },
+        {
+          "Path": "home/antek/temp/build/unrar5/libarchive/bin/bsdtar_test",
+          "Size": 365672,
+          "Md5": "874AA932ED9FCD7BD5E96911F64C814B"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "rar/test_read_format_rar5_multiarchive.part07.rar",
+      "Format": "RAR 压缩包",
+      "Items": [
+        {
+          "Path": "home/antek/temp/build/unrar5/libarchive/bin/bsdcat_test",
+          "Size": 144608,
+          "Md5": "88CBEE45DE33DC1471F7632ABECE1228"
+        },
+        {
+          "Path": "home/antek/temp/build/unrar5/libarchive/bin/bsdtar_test",
+          "Size": 365672,
+          "Md5": "874AA932ED9FCD7BD5E96911F64C814B"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "rar/test_read_format_rar5_multiarchive.part08.rar",
+      "Format": "RAR 压缩包",
+      "Items": [
+        {
+          "Path": "home/antek/temp/build/unrar5/libarchive/bin/bsdcat_test",
+          "Size": 144608,
+          "Md5": "88CBEE45DE33DC1471F7632ABECE1228"
+        },
+        {
+          "Path": "home/antek/temp/build/unrar5/libarchive/bin/bsdtar_test",
+          "Size": 365672,
+          "Md5": "874AA932ED9FCD7BD5E96911F64C814B"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    },
+    {
+      "File": "xp3/real-xp3v2.pak.xp3",
+      "Format": "KiriKiri XP3 资源包",
+      "Items": [
+        {
+          "Path": "hello.txt",
+          "Size": 480,
+          "Md5": "DA30F732DCCFE386EC465D1D4CE83FB5"
+        },
+        {
+          "Path": "sub/data.bin",
+          "Size": 32000,
+          "Md5": "176A31F1C3EBAF0415AF0A3650AD3444"
+        },
+        {
+          "Path": "中文.txt",
+          "Size": 18,
+          "Md5": "FF431BDAC8A6ADAD8F7E9838BA19D0DC"
+        }
+      ],
+      "Failed": 0,
+      "Error": null
+    }
+  ]
+}
