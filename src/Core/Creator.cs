@@ -4,18 +4,38 @@ using System.Text;
 
 namespace Quiddre.Core;
 
-public enum OutFormat { Zip, QuP, Tar, TarGz, Gz }
+public enum OutFormat { Zip, QuP, Tar, TarGz, Gz, SevenZip }
+
+/// <summary>
+/// 写包时的附加要求。默认全是"不加密、不分卷"，所以老调用处的行为一点没变。
+/// </summary>
+public sealed class CreateOptions
+{
+    /// <summary>null 表示不加密。</summary>
+    public string? Password { get; init; }
+
+    /// <summary>0 表示不分卷。>0 时按这个字节数切卷，产出 .001/.002…</summary>
+    public long VolumeBytes { get; init; }
+
+    /// <summary>7z 专用：连文件名一起加密（不给密码连里面有什么都看不到）。</summary>
+    public bool EncryptNames { get; init; }
+}
 
 public static class Creator
 {
-    public static void Create(IEnumerable<string> sourcePaths, string outFile, OutFormat fmt,
-                              int level, IProgress<ProgressInfo>? progress, CancellationToken ct)
+    /// <summary>
+    /// 写一个压缩包。返回真正生成的文件名：分卷时是 .001 那一卷，其余情况就是 outFile。
+    /// </summary>
+    public static string Create(IEnumerable<string> sourcePaths, string outFile, OutFormat fmt,
+                              int level, IProgress<ProgressInfo>? progress, CancellationToken ct,
+                              CreateOptions? options = null)
     {
         var files = Collect(sourcePaths);
         var real = files.Where(f => !f.IsDir).ToList();   // ZIP/TAR/GZ 现有的都不带目录条目
         long total = real.Sum(f => f.Length);
         long done = 0;
         string tmp = outFile + ".qpart";
+        outFile = Path.GetFullPath(outFile);
 
         try
         {
@@ -26,8 +46,26 @@ public static class Creator
                     ? Formats.QuP.QuPItem.Dir(f.Relative)
                     : Formats.QuP.QuPItem.File(f.Relative, f.FullPath, f.Length)).ToList();
                 Formats.QuP.QuPCreate.Create(outFile, items, progress, ct, level);
-                return;
+                return outFile;
             }
+
+            // 要加密或者要分卷，或者干脆要 7z：这三种内置引擎都做不了，交给 7z 内核
+            bool needEngine = fmt == OutFormat.SevenZip ||
+                              options?.Password != null ||
+                              (options?.VolumeBytes ?? 0) > 0;
+
+            if (needEngine)
+            {
+                if (fmt != OutFormat.Zip && fmt != OutFormat.SevenZip)
+                    throw new InvalidOperationException("密码和分卷现在只支持 ZIP 和 7Z 两种格式。");
+
+                string type = fmt == OutFormat.SevenZip ? "7z" : "zip";
+                var list = files.Select(f => (f.FullPath, f.Relative, f.IsDir)).ToList();
+                progress?.Report(new ProgressInfo { Current = "压缩中", Phase = "压缩", Percent = 0 });
+                return Formats.External.SevenZipCreate.Create(list, outFile, type, level,
+                    options?.Password, options?.EncryptNames ?? false, options?.VolumeBytes ?? 0, progress, ct);
+            }
+
             if (fmt == OutFormat.Zip)
             {
                 using var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None);
@@ -70,6 +108,7 @@ public static class Creator
 
             if (File.Exists(outFile)) File.Delete(outFile);
             File.Move(tmp, outFile);
+            return outFile;
         }
         catch
         {
