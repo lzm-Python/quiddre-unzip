@@ -1,0 +1,222 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+// CPK 样本打包器（按 CRI 的 UTF 表规格写：大端、带版本字段、字符串池 + 数据池）。
+// 两种布局都出：
+//   A 常见布局：CPK 头 → TOC → 数据（条目偏移相对 TOC）
+//   B 数据在前：CPK 头 → 数据 → TOC（条目偏移相对数据区），TOC 还被异或流混淆
+static class Program
+{
+    record Col(string Name, int Type, int Size);
+
+    static readonly Col[] HeadCols =
+    {
+        new("TocOffset", 6, 8),
+        new("ContentOffset", 6, 8),
+        new("Files", 4, 4),
+        new("Align", 2, 2),
+    };
+
+    static readonly Col[] TocCols =
+    {
+        new("DirName", 0x0A, 4),
+        new("FileName", 0x0A, 4),
+        new("FileSize", 6, 8),
+        new("ExtractSize", 6, 8),
+        new("FileOffset", 6, 8),
+        new("ID", 4, 4),
+    };
+
+    static void Main(string[] args)
+    {
+        string src = args[0], outDir = args[1];
+        Directory.CreateDirectory(outDir);
+
+        var files = Directory.GetFiles(src, "*", SearchOption.AllDirectories)
+                             .OrderBy(p => p, StringComparer.Ordinal).ToList();
+        var datas = new System.Collections.Generic.List<byte[]>();
+        var rels = new System.Collections.Generic.List<(string dir, string name, long size, long cursor)>();
+        long cursor = 0;
+        foreach (var f in files)
+        {
+            string rel = Path.GetRelativePath(src, f).Replace('\\', '/');
+            string dir = Path.GetDirectoryName(rel)?.Replace('\\', '/') ?? "";
+            if (dir.Length > 0) dir += "/";
+            var d = File.ReadAllBytes(f);
+            rels.Add((dir, Path.GetFileName(rel), d.Length, cursor));
+            datas.Add(d);
+            cursor += d.Length;
+        }
+        long dataSize = cursor;
+
+        // 条目里的 FileOffset 相对谁：布局 A（数据在 TOC 后面）相对 TOC，布局 B（数据在前面）相对数据区。
+        System.Collections.Generic.List<object[]> MakeRows(long bias)
+        {
+            var list = new System.Collections.Generic.List<object[]>();
+            uint id = 0;
+            foreach (var r in rels)
+                list.Add(new object[] { r.dir, r.name, (ulong)r.size, (ulong)r.size, (ulong)(bias + r.cursor), id++ });
+            return list;
+        }
+
+        const long align = 0x800;
+
+        // A：头 → TOC → 数据
+        var tocUtfA = BuildUtf(TocCols, MakeRows(0));
+        long tocAtA = align;
+        long contentAtA = RoundUp(tocAtA + 16 + tocUtfA.Length, align);
+        var rowsA = MakeRows(contentAtA - tocAtA);
+        tocUtfA = BuildUtf(TocCols, rowsA);
+        contentAtA = RoundUp(tocAtA + 16 + tocUtfA.Length, align);
+        rowsA = MakeRows(contentAtA - tocAtA);
+        tocUtfA = BuildUtf(TocCols, rowsA);
+        var headRowA = new System.Collections.Generic.List<object[]> { new object[] { (ulong)tocAtA, (ulong)contentAtA, (uint)rowsA.Count, (ushort)align } };
+        var headUtfA = BuildUtf(HeadCols, headRowA);
+        WriteCpk(Path.Combine(outDir, "sample-a.cpk"), headUtfA, tocUtfA, tocAtA, contentAtA, datas, false);
+
+        // B：头 → 数据 → TOC（TOC 混淆），偏移相对数据区
+        long contentAtB = align;
+        long tocAtB = RoundUp(contentAtB + dataSize, align);
+        var rowsB = MakeRows(0);
+        var tocUtfB = BuildUtf(TocCols, rowsB);
+        var headRowB = new System.Collections.Generic.List<object[]> { new object[] { (ulong)tocAtB, (ulong)contentAtB, (uint)rowsB.Count, (ushort)align } };
+        var headUtfB = BuildUtf(HeadCols, headRowB);
+        WriteCpk(Path.Combine(outDir, "sample-b.cpk"), headUtfB, tocUtfB, tocAtB, contentAtB, datas, true);
+
+        Console.WriteLine("files=" + rels.Count + " data=" + dataSize +
+                          " | A toc=0x" + tocAtA.ToString("X") + " content=0x" + contentAtA.ToString("X") +
+                          " | B toc=0x" + tocAtB.ToString("X") + " content=0x" + contentAtB.ToString("X"));
+    }
+
+    static long RoundUp(long v, long a) => (v + a - 1) / a * a;
+
+    static void WriteCpk(string outPath, byte[] headUtf, byte[] tocUtf, long tocAt, long contentAt,
+                         System.Collections.Generic.List<byte[]> datas, bool maskToc)
+    {
+        using var fs = new FileStream(outPath, FileMode.Create, FileAccess.Write);
+        var w = new BinaryWriter(fs);
+        // 1. 头：'CPK ' + u32 + u64 表长 + 表
+        w.Write(Encoding.ASCII.GetBytes("CPK "));
+        w.Write(0);
+        w.Write((long)headUtf.Length);
+        w.Write(headUtf);
+        // 2. 0x800-6 处版权串（必须把整块补齐）
+        while (fs.Position < align0) w.Write((byte)0);
+        long keep = fs.Position;
+        fs.Seek(align0 - 6, SeekOrigin.Begin);
+        w.Write(Encoding.ASCII.GetBytes("(c)CRI"));
+        fs.Seek(keep, SeekOrigin.Begin);
+        // 3. TOC 与数据：按 contentAt / tocAt 决定先后
+        if (tocAt < contentAt)
+        {
+            while (fs.Position < tocAt) w.Write((byte)0);
+            WritePacket(w, "TOC ", tocUtf, maskToc);
+            while (fs.Position < contentAt) w.Write((byte)0);
+            foreach (var d in datas) w.Write(d);
+        }
+        else
+        {
+            while (fs.Position < contentAt) w.Write((byte)0);
+            foreach (var d in datas) w.Write(d);
+            while (fs.Position < tocAt) w.Write((byte)0);
+            WritePacket(w, "TOC ", tocUtf, maskToc);
+        }
+        w.Flush();
+        Console.WriteLine("wrote " + Path.GetFileName(outPath) + " " + new FileInfo(outPath).Length + " B");
+    }
+
+    const long align0 = 0x800;
+
+    static void WritePacket(BinaryWriter w, string bid, byte[] utf, bool mask)
+    {
+        if (mask) utf = Mask(utf);
+        w.Write(Encoding.ASCII.GetBytes(bid));
+        w.Write(0);
+        w.Write((long)utf.Length);
+        w.Write(utf);
+    }
+
+    static byte[] Mask(byte[] src)
+    {
+        var dst = new byte[src.Length];
+        uint m = 0x0000655f, t = 0x00004115;
+        for (int i = 0; i < src.Length; i++) { dst[i] = (byte)(src[i] ^ (byte)(m & 0xff)); m *= t; }
+        return dst;
+    }
+
+    static void BE16(BinaryWriter w, int v) { w.Write((byte)(v >> 8)); w.Write((byte)v); }
+    static void BE32(BinaryWriter w, int v) { w.Write((byte)(v >> 24)); w.Write((byte)(v >> 16)); w.Write((byte)(v >> 8)); w.Write((byte)v); }
+    static void BE64(BinaryWriter w, long v) { BE32(w, (int)((ulong)v >> 32)); BE32(w, (int)(v & 0xFFFFFFFF)); }
+
+    /// <summary>按规格写一张 UTF 表：@UTF + u32 表长 + 版本/偏移/列数/行数 + 列定义 + 定长行 + 字符串池 + 数据池。</summary>
+    static byte[] BuildUtf(Col[] cols, System.Collections.Generic.List<object[]> rows)
+    {
+        int rowLen = cols.Sum(c => c.Size);
+        var strings = new MemoryStream();
+        var names = new System.Collections.Generic.Dictionary<string, int>();
+
+        int StringOff(string s)
+        {
+            if (names.TryGetValue(s, out int at)) return at;
+            at = (int)strings.Position;
+            var bytes = Encoding.UTF8.GetBytes(s);
+            strings.Write(bytes, 0, bytes.Length);
+            strings.WriteByte(0);
+            names[s] = at;
+            return at;
+        }
+
+        int tableNameOff = StringOff("CPK ");
+        var colNameOff = cols.Select(c => StringOff(c.Name)).ToArray();
+
+        var rowsBuf = new MemoryStream();
+        var rw = new BinaryWriter(rowsBuf);
+        foreach (var r in rows)
+        {
+            for (int i = 0; i < cols.Length; i++)
+            {
+                switch (cols[i].Type)
+                {
+                    case 2: BE16(rw, Convert.ToInt32(r[i])); break;
+                    case 4: BE32(rw, (int)Convert.ToUInt32(r[i])); break;
+                    case 6: BE64(rw, (long)Convert.ToUInt64(r[i])); break;
+                    case 0x0A: BE32(rw, StringOff((string)r[i])); break;
+                    default: throw new NotSupportedException();
+                }
+            }
+        }
+
+        const int headerLen = 0x20;                    // @UTF + 长度 + 版本..行数，到列定义前正好 32 字节
+        int colsLen = cols.Length * 5;
+        int rowsAt = headerLen + colsLen;
+        int stringsAt = rowsAt + rows.Count * rowLen;
+        int dataAt = stringsAt + (int)strings.Length;
+        int total = dataAt;                            // 没有数据池
+
+        var ms = new MemoryStream();
+        var w = new BinaryWriter(ms);
+        w.Write(Encoding.ASCII.GetBytes("@UTF"));
+        BE32(w, total - 8);
+        BE32(w, rowsAt - 8);     // 第 8 字节起是 32 位行区偏移（拆成 u16 版本 + u16 偏移时版本为 0，两种读法一致）
+        BE32(w, stringsAt - 8);
+        BE32(w, dataAt - 8);
+        BE32(w, tableNameOff);
+        BE16(w, cols.Length);
+        BE16(w, rowLen);
+        BE32(w, rows.Count);
+        for (int i = 0; i < cols.Length; i++)
+        {
+            w.Write((byte)(0x50 | cols[i].Type));
+            BE32(w, colNameOff[i]);
+        }
+        w.Write(rowsBuf.ToArray());
+        w.Write(strings.ToArray());
+        w.Flush();
+        if (ms.Length != total) throw new Exception("UTF 长度算错了: " + ms.Length + " vs " + total);
+        return ms.ToArray();
+    }
+}
+
+
