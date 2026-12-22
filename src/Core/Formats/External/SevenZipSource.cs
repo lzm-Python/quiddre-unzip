@@ -15,16 +15,21 @@ public sealed class SevenZipSource : IArchiveSource
 {
     private readonly string _exe;
     private readonly string _archive;
+    private readonly string? _password;
     private readonly List<ArchiveItem> _items = new();
+
+    /// <summary>整包里有条目是加密的（7z 会在列表里写 Encrypted = +）。</summary>
+    public bool Encrypted { get; private set; }
 
     public string FormatName { get; private set; } = "7-Zip 内核";
     public List<ArchiveItem> Items => _items;
 
-    private SevenZipSource(string exe, string archive, string formatName)
+    private SevenZipSource(string exe, string archive, string formatName, string? password)
     {
         _exe = exe;
         _archive = archive;
         FormatName = formatName;
+        _password = password;
     }
 
     public static string? FindEngine()
@@ -55,26 +60,36 @@ public sealed class SevenZipSource : IArchiveSource
         return null;
     }
 
-    public static SevenZipSource Open(string path)
+    public static SevenZipSource Open(string path, string? password = null)
     {
         string? exe = FindEngine();
         if (exe == null)
             throw new InvalidOperationException("这个格式需要 7-Zip 内核（7z.exe），当前没有找到。");
 
         var fmt = FormatDb.ByExt(path);
-        var src = new SevenZipSource(exe, path, fmt?.Name ?? "压缩包");
+        var src = new SevenZipSource(exe, path, fmt?.Name ?? "压缩包", password);
         src.List();
         return src;
     }
 
+    /// <summary>
+    /// 密码参数。没给密码时不能传空的 -p：
+    /// 7z 会当成"要问我密码"，而我们的进程没有控制台给它输入，结果是整组进程被 Ctrl+Break 打断。
+    /// 所以没密码就干脆不传，另外把 stdin 关掉，让它读不到输入就老实报错。
+    /// </summary>
+    private string[] Pwd() => _password == null ? Array.Empty<string>() : new[] { "-p" + _password };
+
     private void List()
     {
-        var output = Run(new[] { "l", "-slt", "-sccUTF-8", "-ba", _archive });
+        var listArgs = new List<string> { "l", "-slt", "-sccUTF-8", "-ba" };
+        listArgs.AddRange(Pwd());
+        listArgs.Add(_archive);
+        var output = Run(listArgs.ToArray());
         var blocks = output.Split(new[] { "\r\n\r\n", "\n\n" }, StringSplitOptions.RemoveEmptyEntries);
 
         foreach (var block in blocks)
         {
-            string? name = null, size = null, modified = null, folder = null, attr = null;
+            string? name = null, size = null, modified = null, folder = null, attr = null, enc = null;
             foreach (var line in block.Split('\n'))
             {
                 string t = line.Trim();
@@ -83,6 +98,7 @@ public sealed class SevenZipSource : IArchiveSource
                 else if (t.StartsWith("Modified = ")) modified = t[11..];
                 else if (t.StartsWith("Folder = ")) folder = t[9..];
                 else if (t.StartsWith("Attributes = ")) attr = t[13..];
+                else if (t.StartsWith("Encrypted = ")) enc = t[12..];
             }
             if (name == null || name.Length == 0) continue;
             if (name == _archive) continue;
@@ -90,14 +106,30 @@ public sealed class SevenZipSource : IArchiveSource
             // -ba 模式下 7z 不输出 Folder 行，目录只能靠 Attributes 首位 D 判断
             bool isDir = folder?.StartsWith("+") == true ||
                          (attr != null && attr.Length > 0 && (attr[0] == 'D' || attr[0] == 'd'));
+            bool isEnc = enc?.StartsWith("+") == true;
+            if (isEnc) Encrypted = true;
+
             _items.Add(new ArchiveItem
             {
                 Path = name.Replace('\\', '/'),
                 Size = long.TryParse(size, out var s) ? s : 0,
                 IsDirectory = isDir,
-                Modified = modified != null && DateTime.TryParse(modified, out var m) ? m : null
+                Modified = modified != null && DateTime.TryParse(modified, out var m) ? m : null,
+                Encrypted = isEnc
             });
         }
+
+        // 头加密的 7z：连列表都要密码。这种必须在通用错误判断之前认出来，
+        // 不然会被说成"文件坏了"，用户就找不到该输密码这件事。
+        if (LooksEncrypted(output))
+            throw new PasswordRequiredException(_password != null, "这个 7z 连文件名都加密了，需要密码");
+
+        // 7z 读不了的时候也会返回一堆无关输出，不能当成"空包"混过去：
+        // 不抛的话，界面上会显示成一个只有占位条目的假包，等解压才炸。
+        if (output.Contains("Cannot open the file as archive", StringComparison.OrdinalIgnoreCase) ||
+            output.Contains("Is not archive", StringComparison.OrdinalIgnoreCase) ||
+            output.Contains("ERROR:", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("7-Zip 内核读不了这个文件：" + FirstError(output));
 
         // 单流格式（.Z 这类）7z 只报一条"整包"，条目名就是压缩包自己，会被过滤掉，
         // 结果列表是空的但又能解压。这里补一条占位条目，界面上才不会显示成空包。
@@ -107,6 +139,10 @@ public sealed class SevenZipSource : IArchiveSource
             if (stem.Length == 0) stem = "解压结果";
             _items.Add(new ArchiveItem { Path = stem, Size = 0 });
         }
+
+        // 有加密条目又没给密码：打开这一步就抛出去，让界面弹密码框
+        if (Encrypted && _password == null)
+            throw new PasswordRequiredException(false);
     }
 
     public ExtractReport Extract(string destDir, ISet<string>? selected,
@@ -116,7 +152,10 @@ public sealed class SevenZipSource : IArchiveSource
         var report = new ExtractReport();
 
         // -bsp1：把百分比写到 stderr，能实时反映进度
-        var args = new List<string> { "x", "-y", "-bsp1", "-bso0", "-sccUTF-8", "-o" + destDir, _archive };
+        var args = new List<string> { "x", "-y", "-bsp1", "-bso0", "-sccUTF-8" };
+        args.AddRange(Pwd());
+        args.Add("-o" + destDir);
+        args.Add(_archive);
         if (selected != null)
             foreach (var s in selected) args.Add(s);
 
@@ -141,16 +180,31 @@ public sealed class SevenZipSource : IArchiveSource
         });
 
         string text = log.ToString();
+        if (LooksEncrypted(text))
+            throw new PasswordRequiredException(_password != null, "这个压缩包设了密码，需要输入密码");
+
         if (text.Contains("ERROR:", StringComparison.OrdinalIgnoreCase) ||
             text.Contains("Cannot open", StringComparison.OrdinalIgnoreCase) ||
             text.Contains("Can not open", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("解压失败：" + FirstError(text));
+            throw new ArchiveOpenException(OpenFailReason.Corrupt,
+                "这个包解不干净：7-Zip 内核解到一半报错了。\n\n" +
+                "多半是文件损坏或者没下完，重新下一份再试；如果包里有多个文件，也可能是其中某个坏了。\n\n详情：" +
+                FirstError(text), FirstError(text));
 
         report.Ok = Items.Count(i => !i.IsDirectory && (selected == null || selected.Contains(i.Path)));
         report.Directories = Items.Count(i => i.IsDirectory);
         progress?.Report(new ProgressInfo { Current = "完成", Phase = "解压", Percent = 100 });
         return report;
     }
+
+    /// <summary>从 7z 的输出里认出"要密码"这件事。</summary>
+    private static bool LooksEncrypted(string text) =>
+        text.Contains("Enter password", StringComparison.OrdinalIgnoreCase) ||
+        text.Contains("Wrong password", StringComparison.OrdinalIgnoreCase) ||
+        text.Contains("encrypted archive", StringComparison.OrdinalIgnoreCase) ||
+        text.Contains("Can not open encrypted", StringComparison.OrdinalIgnoreCase) ||
+        text.Contains("Cannot open encrypted", StringComparison.OrdinalIgnoreCase) ||
+        text.Contains("密码错误", StringComparison.OrdinalIgnoreCase);
 
     private static int ParsePercent(string line)
     {
@@ -177,13 +231,18 @@ public sealed class SevenZipSource : IArchiveSource
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            RedirectStandardInput = true,
             UseShellExecute = false,
             CreateNoWindow = true,
             StandardOutputEncoding = Encoding.UTF8
         };
-        foreach (var a in new[] { "e", "-so", "-sccUTF-8", _archive, entryPath }) psi.ArgumentList.Add(a);
+        foreach (var a in new[] { "e", "-so", "-sccUTF-8" }) psi.ArgumentList.Add(a);
+        foreach (var a in Pwd()) psi.ArgumentList.Add(a);
+        psi.ArgumentList.Add(_archive);
+        psi.ArgumentList.Add(entryPath);
 
         using var p = Process.Start(psi)!;
+        try { p.StandardInput.Close(); } catch { }
         p.StandardOutput.BaseStream.CopyTo(ms);
         p.WaitForExit();
         return ms.ToArray();
@@ -196,6 +255,7 @@ public sealed class SevenZipSource : IArchiveSource
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            RedirectStandardInput = true,
             UseShellExecute = false,
             CreateNoWindow = true,
             StandardOutputEncoding = Encoding.UTF8,
@@ -216,6 +276,8 @@ public sealed class SevenZipSource : IArchiveSource
         };
 
         p.Start();
+        // stdin 直接关掉：7z 想弹密码提示的时候读不到输入，会立刻报错而不是把进程挂住
+        try { p.StandardInput.Close(); } catch { }
         p.BeginOutputReadLine();
         p.BeginErrorReadLine();
 
