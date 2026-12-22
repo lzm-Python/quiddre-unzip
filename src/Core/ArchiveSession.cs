@@ -32,6 +32,10 @@ public sealed class ArchiveSession : IArchiveSource
         }
     }
 
+    /// <summary>整包里有没有条目是加密的。界面靠这个在"打开"这一步就把密码框叫出来，
+    /// 而不是等用户点了"解压"才失败。</summary>
+    public bool HasEncryptedEntries { get; private set; }
+
     public static ArchiveSession Open(string path, string? password = null, Encoding? legacy = null)
     {
         var fmt = FormatDb.Resolve(path);
@@ -55,6 +59,15 @@ public sealed class ArchiveSession : IArchiveSource
 
             var archive = ArchiveFactory.OpenArchive(path, opts);
             var session = new ArchiveSession(archive, fmt);
+            session.HasEncryptedEntries = session.Items.Any(i => i.Encrypted);
+
+            // 条目是加密的、又没给密码：在打开这一步就抛出去让界面弹密码框，
+            // 别等用户点了"解压"才在报告里看到一堆英文错。
+            if (session.HasEncryptedEntries && password == null)
+            {
+                archive.Dispose();
+                throw new PasswordRequiredException(false);
+            }
 
             // tar.gz / tar.bz2 / tar.xz 这层包装：里面只有一个 .tar，自动进去
             if (session.Items.Count == 1 &&
@@ -74,7 +87,12 @@ public sealed class ArchiveSession : IArchiveSource
         }
         catch (CryptographicException)
         {
-            throw new InvalidOperationException("PASSWORD");
+            throw new PasswordRequiredException(password != null);
+        }
+        catch (Exception ex) when (ex.Message.Contains("password", StringComparison.OrdinalIgnoreCase) ||
+                                   ex.Message.Contains("密码"))
+        {
+            throw new PasswordRequiredException(password != null);
         }
     }
 
@@ -105,11 +123,13 @@ public sealed class ArchiveSession : IArchiveSource
                 var psi = new System.Diagnostics.ProcessStartInfo(exe)
                 {
                     RedirectStandardOutput = true,
+                    RedirectStandardInput = true,
                     UseShellExecute = false,
                     CreateNoWindow = true
                 };
                 foreach (var a in new[] { "e", "-so", path }) psi.ArgumentList.Add(a);
                 using var p = System.Diagnostics.Process.Start(psi)!;
+                try { p.StandardInput.Close(); } catch { }
                 using (var output = File.Create(temp))
                     p.StandardOutput.BaseStream.CopyTo(output);
                 p.WaitForExit();
@@ -212,7 +232,7 @@ public sealed class ArchiveSession : IArchiveSource
             catch (OperationCanceledException) { report.Cancelled = true; throw; }
             catch (Exception ex)
             {
-                report.Fail(key, ex.Message);
+                report.Fail(key, ex is CryptographicException ? "密码不对，这个文件解不开" : ex.Message);
             }
 
             gate.Report(new ProgressInfo
