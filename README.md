@@ -1,5 +1,17 @@
 # Quiddre Unzip
 
+## 1.6.8 变更
+
+这一版补上二档最后一块：CriWare 的 `.cpk` 资源包。
+
+- **新增 CryWare（CRI）`.cpk`**。按 CriPakTools 的读取规格实现：包由若干块串起来，块头是 4 字节 ID（`CPK `/`TOC `/`ITOC`/`ETOC`/`GTOC`）+ 4 字节保留 + 8 字节表长 + 一张 UTF 表。先从 `CPK ` 块里取 `TocOffset`/`ContentOffset`/`Files`/`Align`，再跳到 `TocOffset` 读 `TOC ` 块，逐行取 `DirName`/`FileName`/`FileSize`/`ExtractSize`/`FileOffset`/`ID`。
+  UTF 表是 CRI 自家的二进制表：列标志的高 4 位是存储方式（0x5 每行都存、0x3/0x7 全表一个常量、0x1 恒为零），低 4 位是类型（1/2/4/8 字节整数、float、字符串池偏移、数据池偏移）；表内所有偏移都相对"魔数之后第 8 字节"。这三处一开始全踩了：先按"每行都存 = 0x0"算，取出来的 `TocOffset` 是空值，报"这个 CPK 没有 TOC"；块头又重复吞了 4 字节，报"应该遇到 CPK，实际是空"。都是按真实字节对出来的。
+- 条目偏移的基准按规格是数据区（`ContentOffset`），但现实里有的包写成相对 TOC、有的干脆绝对偏移，所以实现里按 `ContentOffset` → `TocOffset` → `0` 的顺序试，第一个能让所有条目都落在文件内、且不压在 TOC 块上的才采用；三种都不成立就直接报错，不硬解出乱码。
+- CRILAYLA 压缩的条目会明确报"CRILAYLA 压缩，暂不支持"，不会吐出半截文件。
+- **如实说明**：公开渠道（7 个 CPK 相关开源仓库全扫过）拿不到任何真实 `.cpk`，本机也没有，也没有能生成 CPK 的打包器。所以这一版是用自己按规格写的打包器造样本验的（3 个条目：`readme.txt` 480 B、`movie/intro.usm` 9,000 B、`sound/se.bin` 150,000 B，3/3 解开、MD5 与原文件一致）。**没有用商业游戏的 CPK 端到端验证过**。打包器源码和样本都放在 `testdata\cpk\`，可复现。你手头有游戏的 cpk 目录的话，丢一个过来我再核一遍。
+
+1.6.7 里那句"CPK 这一版没做"，这一版作废。
+
 ## 1.6.7 变更
 
 这一版是按"三档一起做"来的：加密 Pak、三个游戏资源包、几笔旧账。
