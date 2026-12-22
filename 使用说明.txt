@@ -1,5 +1,7 @@
 Quiddre Unzip 使用说明
 
+更新 1.6.7：加密的 UE .pak 能用密钥打开了（Oodle 要游戏自带 dll，未验证）；新增 KiriKiri .xp3、索尼 .psarc；LHA/LZH 与 ARJ 改走 7-Zip，LZH 与 .tar.Z、RAR5/RAR4 分卷都用真实样本验过。
+
 更新 1.6.6：UE 的 .pak 资源包（v1~v11，含 zlib 多块压缩）现在能真的解开了；.sit/.sitx 只做识别。
 
 一、怎么用
@@ -66,4 +68,5 @@ QUP 是本软件自建的压缩包格式，后缀 .qup，一包可以放多个�
 1.5.0  补齐 ZIP 家族：aab / obb / ipsw / msix / appx / xpi / mcpack / mcworld / mcaddon / apkg / pages / numbers / key 都能直接打开，并按扩展名显示正确类型名
 1.4.2  新增 QUP-SPEC.md 格式规范；新增命令行 qup.exe（约 1.4 MB，免 .NET 环境）：qup c 压、qup l 列、qup x 解、qup t 校验、qup i 看块表；写入端去掉文件表每条的 2 字节填充
 1.4.1  压缩包统一换新图标：三层堆叠加靠右竖拉链，沿用应用图标的蓝紫渐变配色；界面列表图标放大到 22px；工具栏新增“关联图标”，点一下本机 zip / rar / 7z / qup 等文件的图标一起换掉（只改图标，双击打开方式不变）
+
 
