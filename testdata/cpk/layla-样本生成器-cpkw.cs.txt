@@ -1,0 +1,308 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Quiddre.Core.Formats.Cpk;
+
+// 造 CPK 样本：文件名齐全的、没名字但有 ITOC 的、连 TOC 都没有只靠 ITOC 的。
+// 里面装的是真 CRILAYLA（用 Core 里的压缩器生成）和原样存放的两种条目。
+internal static class Program
+{
+    private const int Align = 0x800;
+
+    private sealed class Item
+    {
+        public string Name = "";
+        public byte[] Data = Array.Empty<byte>();
+        public bool Compress;
+        public int Id;
+    }
+
+    // ---------- UTF 表写入 ----------
+
+    private sealed class Col
+    {
+        public string Name = "";
+        public int Type;                 // 0x00 u8 / 0x02 u16 / 0x04 u32 / 0x06 u64 / 0x0A 字符串 / 0x0B 数据块
+        public List<object> Values = new();
+    }
+
+    private static int TypeSize(int t) => t switch
+    {
+        0x00 => 1,
+        0x02 => 2,
+        0x04 => 4,
+        0x06 => 8,
+        0x0A => 4,
+        0x0B => 4,
+        _ => 4
+    };
+
+    private static byte[] BuildUtf(string tableName, List<Col> cols, int rowCount)
+    {
+        // 字符串池：开头留一个 0，后面每个串以 0 结尾
+        var strings = new List<byte> { 0 };
+        var strAt = new Dictionary<string, int> { [""] = 0 };
+        int AddStr(string s)
+        {
+            if (strAt.TryGetValue(s, out int at)) return at;
+            at = strings.Count;
+            strings.AddRange(Encoding.UTF8.GetBytes(s));
+            strings.Add(0);
+            strAt[s] = at;
+            return at;
+        }
+
+        // 数据池：每块 4 字节长度 + 内容，4 字节对齐
+        var data = new List<byte>();
+        var dataAt = new Dictionary<byte[], int>(new ByteArrayKey());
+        int AddData(byte[] blob)
+        {
+            if (dataAt.TryGetValue(blob, out int at)) return at;
+            at = data.Count;
+            data.AddRange(Be32((uint)blob.Length));      // 数据池：大端长度 + 内容
+            data.AddRange(blob);
+            while (data.Count % 4 != 0) data.Add(0);
+            dataAt[blob] = at;
+            return at;
+        }
+
+        int nameAt = AddStr(tableName);
+        foreach (var c in cols)
+        {
+            AddStr(c.Name);
+            if (c.Type == 0x0A)
+                foreach (var v in c.Values) AddStr((string)v);
+            if (c.Type == 0x0B)
+                foreach (var v in c.Values) AddData((byte[])v);
+        }
+
+        int width = cols.Sum(c => TypeSize(c.Type));
+        int colDefsLen = cols.Count * 5;
+        int rowsRel = 0x18 + colDefsLen;              // 相对「表头之后 8 字节」
+        int stringsRel = rowsRel + width * rowCount;
+
+        var rows = new List<byte>();
+        for (int r = 0; r < rowCount; r++)
+            foreach (var c in cols)
+            {
+                object v = c.Values[r];
+                switch (c.Type)
+                {
+                    case 0x00: rows.Add(Convert.ToByte(v)); break;
+                    case 0x02: rows.AddRange(Be16(Convert.ToUInt16(v))); break;
+                    case 0x04: rows.AddRange(Be32(Convert.ToUInt32(v))); break;
+                    case 0x06: rows.AddRange(Be64(Convert.ToUInt64(v))); break;
+                    case 0x0A: rows.AddRange(Be32((uint)strAt[(string)v])); break;
+                    case 0x0B: rows.AddRange(Be32((uint)dataAt[(byte[])v])); break;
+                    default: throw new NotSupportedException("列类型 " + c.Type);
+                }
+            }
+
+        while (strings.Count % 4 != 0) strings.Add(0);
+        int dataRel = stringsRel + strings.Count;
+
+        var body = new List<byte>();
+        body.AddRange(Encoding.ASCII.GetBytes("@UTF"));
+        body.AddRange(new byte[4]);                    // 表长，最后填
+        body.AddRange(Be32((uint)rowsRel));
+        body.AddRange(Be32((uint)stringsRel));
+        body.AddRange(Be32((uint)dataRel));
+        body.AddRange(Be32((uint)nameAt));
+        body.AddRange(Be16((ushort)cols.Count));
+        body.AddRange(Be16((ushort)width));
+        body.AddRange(Be32((uint)rowCount));
+
+        foreach (var c in cols)
+        {
+            body.Add((byte)(0x50 | c.Type));           // 存储方式 5：每行都存
+            body.AddRange(Be32((uint)strAt[c.Name]));
+        }
+        body.AddRange(rows);
+        body.AddRange(strings);
+        body.AddRange(data);
+
+        var arr = body.ToArray();
+        BitConverter.GetBytes(arr.Length - 8).Reverse().ToArray().CopyTo(arr, 4);   // 大端写表长
+        return arr;
+    }
+
+    private sealed class ByteArrayKey : IEqualityComparer<byte[]>
+    {
+        public bool Equals(byte[]? a, byte[]? b) => a != null && b != null && a.SequenceEqual(b);
+        public int GetHashCode(byte[] a)
+        {
+            int h = a.Length;
+            for (int i = 0; i < a.Length && i < 64; i++) h = h * 31 + a[i];
+            return h;
+        }
+    }
+
+    private static byte[] Be16(ushort v) => new[] { (byte)(v >> 8), (byte)v };
+    private static byte[] Be32(uint v) => new[] { (byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v };
+    private static byte[] Be64(ulong v) => Be32((uint)(v >> 32)).Concat(Be32((uint)v)).ToArray();
+    private static byte[] Le64(ulong v) => BitConverter.GetBytes(v);
+
+    private static byte[] Packet(string id, byte[] table)
+    {
+        var buf = new List<byte>();
+        buf.AddRange(Encoding.ASCII.GetBytes(id));
+        buf.AddRange(new byte[4]);
+        buf.AddRange(Le64((ulong)table.Length));
+        buf.AddRange(table);
+        return buf.ToArray();
+    }
+
+    // ---------- 造包 ----------
+
+    private static byte[] BuildCpk(List<Item> items, bool withNames, bool withToc, bool withItoc)
+    {
+        var payloads = items.Select(i => i.Compress ? Crilayla.Compress(i.Data) : i.Data).ToList();
+
+        // 数据区偏移：相对 ContentOffset，按 0x800 对齐
+        var rel = new List<long>();
+        long at = 0;
+        foreach (var p in payloads)
+        {
+            rel.Add(at);
+            at += p.Length;
+            if (at % Align != 0) at += Align - at % Align;
+        }
+        long dataSize = at;
+
+        // TOC
+        byte[]? tocBlob = null;
+        if (withToc)
+        {
+            var cols = new List<Col>();
+            if (withNames)
+            {
+                cols.Add(new Col { Name = "DirName", Type = 0x0A, Values = items.Select(_ => (object)"").ToList() });
+                cols.Add(new Col { Name = "FileName", Type = 0x0A, Values = items.Select(i => (object)i.Name).ToList() });
+            }
+            else
+            {
+                cols.Add(new Col { Name = "ID", Type = 0x02, Values = items.Select(i => (object)(ushort)i.Id).ToList() });
+            }
+            cols.Add(new Col { Name = "FileOffset", Type = 0x06, Values = rel.Select(v => (object)(ulong)v).ToList() });
+            cols.Add(new Col { Name = "FileSize", Type = 0x06, Values = payloads.Select(p => (object)(ulong)p.Length).ToList() });
+            cols.Add(new Col { Name = "ExtractSize", Type = 0x06, Values = items.Select(i => (object)(ulong)i.Data.Length).ToList() });
+            if (withNames)
+                cols.Add(new Col { Name = "ID", Type = 0x02, Values = items.Select(i => (object)(ushort)i.Id).ToList() });
+            tocBlob = BuildUtf("TOC", cols, items.Count);
+        }
+
+        // ITOC：小文件进 DataL（16 位），大的进 DataH（32 位）
+        byte[]? itocBlob = null;
+        if (withItoc)
+        {
+            var small = new List<Item>();
+            var big = new List<Item>();
+            for (int i = 0; i < items.Count; i++)
+                (payloads[i].Length < 0x10000 && items[i].Data.Length < 0x10000 ? small : big).Add(items[i]);
+
+            var low = new List<Col>
+            {
+                new Col { Name = "ID", Type = 0x02, Values = small.Select(i => (object)(ushort)i.Id).ToList() },
+                new Col { Name = "FileSize", Type = 0x02, Values = small.Select(i => (object)(ushort)payloads[items.IndexOf(i)].Length).ToList() },
+                new Col { Name = "ExtractSize", Type = 0x02, Values = small.Select(i => (object)(ushort)i.Data.Length).ToList() }
+            };
+            var high = new List<Col>
+            {
+                new Col { Name = "ID", Type = 0x02, Values = big.Select(i => (object)(ushort)i.Id).ToList() },
+                new Col { Name = "FileSize", Type = 0x04, Values = big.Select(i => (object)(uint)payloads[items.IndexOf(i)].Length).ToList() },
+                new Col { Name = "ExtractSize", Type = 0x04, Values = big.Select(i => (object)(uint)i.Data.Length).ToList() }
+            };
+            var dataL = BuildUtf("", low, small.Count);
+            var dataH = BuildUtf("", high, big.Count);
+            var cols = new List<Col>
+            {
+                new Col { Name = "FilesL", Type = 0x02, Values = new List<object> { (ushort)small.Count } },
+                new Col { Name = "FilesH", Type = 0x02, Values = new List<object> { (ushort)big.Count } },
+                new Col { Name = "DataL", Type = 0x0B, Values = new List<object> { dataL } },
+                new Col { Name = "DataH", Type = 0x0B, Values = new List<object> { dataH } }
+            };
+            itocBlob = BuildUtf("", cols, 1);
+        }
+
+        // 排位置
+        long tocOffset = 0x800;
+        long tocEnd = tocOffset + (tocBlob == null ? 0 : 16 + tocBlob.Length);
+        long itocOffset = withItoc ? (tocEnd + (Align - tocEnd % Align) % Align) : 0;
+        long itocEnd = withItoc ? itocOffset + (itocBlob == null ? 0 : 16 + itocBlob.Length) : tocEnd;
+        long contentOffset = (itocEnd + (Align - itocEnd % Align) % Align);
+        if (contentOffset == 0) contentOffset = Align;
+
+        var headCols = new List<Col>
+        {
+            new Col { Name = "TocOffset", Type = 0x06, Values = new List<object> { withToc ? (ulong)tocOffset : 0xFFFFFFFFFFFFFFFF } },
+            new Col { Name = "ContentOffset", Type = 0x06, Values = new List<object> { (ulong)contentOffset } },
+            new Col { Name = "ItocOffset", Type = 0x06, Values = new List<object> { withItoc ? (ulong)itocOffset : 0xFFFFFFFFFFFFFFFF } },
+            new Col { Name = "Files", Type = 0x04, Values = new List<object> { (uint)items.Count } },
+            new Col { Name = "Align", Type = 0x02, Values = new List<object> { (ushort)Align } },
+            new Col { Name = "ContentSize", Type = 0x06, Values = new List<object> { (ulong)dataSize } }
+        };
+        var headBlob = BuildUtf("CPK", headCols, 1);
+        var headPacket = Packet("CPK ", headBlob);
+        if (headPacket.Length > 0x800)
+            throw new InvalidOperationException("头块超过 0x800，得改布局");
+
+        var total = new byte[contentOffset + dataSize];
+        Buffer.BlockCopy(headPacket, 0, total, 0, headPacket.Length);
+        Encoding.ASCII.GetBytes("(c)CRI").CopyTo(total, 0x800 - 6);
+        if (tocBlob != null)
+        {
+            var block = Packet("TOC ", tocBlob);
+            Buffer.BlockCopy(block, 0, total, (int)tocOffset, block.Length);
+        }
+        if (itocBlob != null)
+        {
+            var block = Packet("ITOC", itocBlob);
+            Buffer.BlockCopy(block, 0, total, (int)itocOffset, block.Length);
+        }
+        for (int i = 0; i < payloads.Count; i++)
+            Buffer.BlockCopy(payloads[i], 0, total, (int)(contentOffset + rel[i]), payloads[i].Length);
+
+        return total;
+    }
+
+    private static int Main(string[] args)
+    {
+        var outDir = args.Length > 0 ? args[0] : ".";
+        Directory.CreateDirectory(outDir);
+        var srcDir = Path.Combine(outDir, "src");
+        Directory.CreateDirectory(srcDir);
+
+        var rnd = new Random(4321);
+        var zeros = new byte[200 * 1024];
+        var text = new StringBuilder();
+        while (text.Length < 60_000) text.Append("CRILAYLA 自检文本：Quiddre Unzip 的 CPK 样本。\n");
+        var rand = new byte[30 * 1024];
+        rnd.NextBytes(rand);
+        var tiny = Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat("xyz", 90)) + "收尾");
+
+        var items = new List<Item>
+        {
+            new() { Name = "bgm/zeros.dat", Data = zeros, Compress = true, Id = 1 },
+            new() { Name = "text/说明.txt", Data = Encoding.UTF8.GetBytes(text.ToString()), Compress = true, Id = 2 },
+            new() { Name = "raw/noise.bin", Data = rand, Compress = false, Id = 3 },
+            new() { Name = "tiny/三字节.txt", Data = tiny, Compress = true, Id = 4 }
+        };
+
+        foreach (var it in items)
+            File.WriteAllBytes(Path.Combine(srcDir, it.Id + "-" + Path.GetFileName(it.Name)), it.Data);
+
+        var named = BuildCpk(items, withNames: true, withToc: true, withItoc: false);
+        File.WriteAllBytes(Path.Combine(outDir, "layla-named.cpk"), named);
+
+        var itoc = BuildCpk(items, withNames: false, withToc: false, withItoc: true);
+        File.WriteAllBytes(Path.Combine(outDir, "layla-itoc-only.cpk"), itoc);
+
+        var noName = BuildCpk(items, withNames: false, withToc: true, withItoc: true);
+        File.WriteAllBytes(Path.Combine(outDir, "layla-noname-toc.cpk"), noName);
+
+        Console.WriteLine("写好 3 个样本到 " + Path.GetFullPath(outDir));
+        return 0;
+    }
+}
