@@ -1,0 +1,72 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+
+namespace CriPakTools
+{
+    class RepackMain
+    {
+        static void Main(string[] args)
+        {
+            string inPath = args[0], target = args[1], replaceWith = args[2], outName = args[3];
+            try
+            {
+                var cpk = new CPK(new Tools());
+                if (!cpk.ReadCPK(inPath)) { Console.WriteLine("read false"); return; }
+                var oldFile = new BinaryReader(File.OpenRead(inPath));
+                string outPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(inPath)), outName);
+                using var newCPK = new BinaryWriter(File.Create(outPath));
+                var entries = cpk.FileTable.OrderBy(x => x.FileOffset).ToList();
+                Console.WriteLine("entries=" + entries.Count + " content=" + cpk.ContentOffset);
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    var e = entries[i];
+                    if (e.FileType != "CONTENT")
+                    {
+                        if (e.FileType == "FILE" && (ulong)newCPK.BaseStream.Position < cpk.ContentOffset)
+                        {
+                            ulong pad = cpk.ContentOffset - (ulong)newCPK.BaseStream.Position;
+                            for (ulong z = 0; z < pad; z++) newCPK.Write((byte)0);
+                        }
+                        if (e.FileName.ToString() != target)
+                        {
+                            oldFile.BaseStream.Seek((long)e.FileOffset, SeekOrigin.Begin);
+                            e.FileOffset = (ulong)newCPK.BaseStream.Position;
+                            cpk.UpdateFileEntry(e);
+                            byte[] chunk = oldFile.ReadBytes(int.Parse(e.FileSize.ToString()));
+                            newCPK.Write(chunk);
+                        }
+                        else
+                        {
+                            byte[] newbie = File.ReadAllBytes(replaceWith);
+                            e.FileOffset = (ulong)newCPK.BaseStream.Position;
+                            e.FileSize = Convert.ChangeType(newbie.Length, e.FileSizeType);
+                            e.ExtractSize = Convert.ChangeType(newbie.Length, e.FileSizeType);
+                            cpk.UpdateFileEntry(e);
+                            newCPK.Write(newbie);
+                        }
+                        if ((newCPK.BaseStream.Position % 0x800) > 0)
+                        {
+                            long cur = newCPK.BaseStream.Position;
+                            for (int j = 0; j < (0x800 - (cur % 0x800)); j++) newCPK.Write((byte)0);
+                        }
+                    }
+                    else cpk.UpdateFileEntry(e);
+                }
+                cpk.WriteCPK(newCPK);
+                cpk.WriteITOC(newCPK);
+                cpk.WriteTOC(newCPK);
+                cpk.WriteETOC(newCPK);
+                cpk.WriteGTOC(newCPK);
+                newCPK.Flush();
+                Console.WriteLine("wrote " + outPath + " " + new FileInfo(outPath).Length);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("EX " + ex.GetType().Name + ": " + ex.Message);
+                Console.WriteLine(ex.StackTrace);
+            }
+        }
+    }
+}
