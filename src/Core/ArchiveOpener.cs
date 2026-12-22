@@ -32,7 +32,13 @@ public static class ArchiveOpener
                 return Formats.Unity.UnityBundleSource.Open(target);
 
             case ReaderKind.UnrealPak:
-                return Formats.Unreal.UnrealPakSource.Open(target);
+                return Formats.Unreal.UnrealPakSource.Open(target, password);
+
+            case ReaderKind.Psarc:
+                return Formats.Psarc.PsarcSource.Open(target);
+
+            case ReaderKind.Xp3:
+                return Formats.Xp3.Xp3Source.Open(target);
 
             case ReaderKind.GodotPck:
                 return Formats.Godot.GodotPckSource.Open(target);
@@ -61,4 +67,7 @@ public static class ArchiveOpener
         }
     }
 }
+
+
+
 
