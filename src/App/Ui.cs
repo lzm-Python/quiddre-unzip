@@ -197,7 +197,6 @@ internal sealed class Field : Panel
     public Field(bool readOnly = false)
     {
         BackColor = Color.White;
-        Height = 34;
         Padding = new Padding(0);
         SetStyle(ControlStyles.ResizeRedraw, true);
 
@@ -212,6 +211,10 @@ internal sealed class Field : Panel
         Box.SetBounds(11, 8, Width - 22, 20);
         Box.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
         Controls.Add(Box);
+
+        // 高度要放在最后设：设高度会立刻触发 OnResize，那时候 Box 必须已经存在，
+        // 否则一 new 出来就是空引用（新建压缩包窗口就是这么打不开的）。
+        Height = 34;
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -224,6 +227,7 @@ internal sealed class Field : Panel
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
+        if (Box is null) return;   // 构造期保护：先来的重排不要碰还没建好的子控件
         Box.SetBounds(11, (Height - Box.PreferredHeight) / 2 + 1, Width - 22, Box.PreferredHeight);
     }
 }
