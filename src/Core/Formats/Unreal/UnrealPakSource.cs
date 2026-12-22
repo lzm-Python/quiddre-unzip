@@ -1,5 +1,6 @@
 using System.IO;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace Quiddre.Core.Formats.Unreal;
@@ -98,9 +99,10 @@ public sealed class UnrealPakSource : IArchiveSource
         return -1;
     }
 
-    public static UnrealPakSource Open(string path)
+    public static UnrealPakSource Open(string path, string? key = null)
     {
         var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.RandomAccess);
+        OodleDecoder.Reset();
         try
         {
             if (fs.Length < 44) throw new InvalidDataException("文件太短，不是 UE Pak");
@@ -115,15 +117,16 @@ public sealed class UnrealPakSource : IArchiveSource
             long indexOffset = BitConverter.ToInt64(head, 8);
             long indexSize = BitConverter.ToInt64(head, 16);
 
-            // 魔数前面随版本变长：v7 起 16 字节密钥 GUID，v4 起 1 字节"索引是否加密"
-            long flagPos = magic - 1 - (version >= 7 ? 16 : 0);
+            // 实测：紧贴魔数前一个字节是“索引是否加密”，再往前 16 字节才是密钥 GUID
+            long flagPos = magic - 1;
             bool encryptedIndex = false;
             if (version >= 4 && flagPos >= 0)
             {
                 fs.Seek(flagPos, SeekOrigin.Begin);
                 encryptedIndex = fs.ReadByte() != 0;
             }
-            if (encryptedIndex) throw new InvalidDataException("这个 Pak 的索引是加密的（要游戏自己的密钥），暂不支持");
+            if (encryptedIndex && key == null)
+                throw new InvalidDataException("这个 Pak 的索引是加密的，需要密钥密码（Base64 的 32 字节，或 64 位十六进制）");
             if (indexOffset < 0 || indexSize <= 0 || indexOffset + indexSize > fs.Length)
                 throw new InvalidDataException("Pak 索引位置不对，文件可能被截断");
 
@@ -142,13 +145,29 @@ public sealed class UnrealPakSource : IArchiveSource
             var index = new byte[indexSize];
             fs.Seek(indexOffset, SeekOrigin.Begin);
             fs.ReadExactly(index, 0, index.Length);
+            if (encryptedIndex) index = DecryptAes(index, 0, index.Length, ParseKey(key!));
 
-            List<Entry> entries = version >= 10
-                ? ParseModern(fs, index, indexOffset, version)
-                : ParseLegacy(index, indexOffset, version);
+            List<Entry> entries;
+            try
+            {
+                entries = version >= 10
+                    ? ParseModern(fs, index, indexOffset, version, encryptedIndex ? ParseKey(key!) : null)
+                    : ParseLegacy(index, indexOffset, version);
+            }
+            catch (Exception ex) when (encryptedIndex)
+            {
+                throw new InvalidDataException("密钥不对，或者这个包不是用它打的（" + ex.Message + "）");
+            }
 
             if (entries.Count == 0) throw new InvalidDataException("Pak 索引里没有条目");
-            return new UnrealPakSource(fs, entries, methods, $"UE Pak 资源包（v{version}）", version);
+
+            if (entries.Any(e => e.Encrypted) && key == null)
+                throw new InvalidDataException("这个 Pak 里的文件是加密的，需要密钥密码（Base64 的 32 字节，或 64 位十六进制）");
+
+            var self = new UnrealPakSource(fs, entries, methods, $"UE Pak 资源包（v{version}）", version);
+            if (key != null) self._key = ParseKey(key);
+            self._path = path;
+            return self;
         }
         catch
         {
@@ -184,7 +203,7 @@ public sealed class UnrealPakSource : IArchiveSource
     }
 
     /// <summary>v10 以上：主索引 + 目录索引反查文件名。</summary>
-    private static List<Entry> ParseModern(FileStream fs, byte[] b, long indexOffset, int version)
+    private static List<Entry> ParseModern(FileStream fs, byte[] b, long indexOffset, int version, byte[]? aesKey)
     {
         int p = 0;
         string? mount = ReadFString(b, ref p) ?? throw new InvalidDataException("Pak 索引读不通（挂载点）");
@@ -230,6 +249,8 @@ public sealed class UnrealPakSource : IArchiveSource
         var dirBlob = new byte[dirSize];
         fs.Seek(dirOffset, SeekOrigin.Begin);
         fs.ReadExactly(dirBlob, 0, dirBlob.Length);
+        // 索引加密的包，二级目录索引是单独加密的另一块
+        if (aesKey != null) dirBlob = DecryptAes(dirBlob, 0, dirBlob.Length, aesKey);
 
         int q = 0;
         if (q + 4 > dirBlob.Length) throw new InvalidDataException("Pak 目录索引读不通");
@@ -332,7 +353,8 @@ public sealed class UnrealPakSource : IArchiveSource
         if (version >= 3)
         {
             if (p + 5 > b.Length) return null;
-            p += 1;                                          // 标志
+            e.Encrypted = (b[p] & 1) != 0;                   // 标志最低位＝是否加密
+            p += 1;
             e.BlockSize = BitConverter.ToUInt32(b, p); p += 4;
             if (version >= 8 && e.Method != 0)
             {
@@ -398,7 +420,48 @@ public sealed class UnrealPakSource : IArchiveSource
     }
 
     // ---------- 取数据 ----------
-    // ---------- 取数据 ----------
+
+    private byte[]? _key;
+    private string _path = "";
+
+    /// <summary>密钥可以是 Base64（32 字节）或 64 位十六进制。UE 的 Crypto.json 里存的就是 Base64。</summary>
+    private static byte[] ParseKey(string key)
+    {
+        string s = key.Trim().Trim('"');
+        try
+        {
+            if (s.Length == 64 && s.All(Uri.IsHexDigit))
+            {
+                var hex = new byte[32];
+                for (int i = 0; i < 32; i++) hex[i] = Convert.ToByte(s.Substring(i * 2, 2), 16);
+                return hex;
+            }
+            var b64 = Convert.FromBase64String(s);
+            if (b64.Length == 32) return b64;
+        }
+        catch { }
+        throw new InvalidDataException("密钥格式不对：要 Base64 的 32 字节，或者 64 位十六进制");
+    }
+
+    /// <summary>UE 的 pak 加密是 AES-256 ECB、不带填充，长度按 16 字节向上对齐。</summary>
+    private static byte[] DecryptAes(byte[] src, int offset, int length, byte[] key)
+    {
+        using var aes = Aes.Create();
+        aes.Key = key;
+        aes.Mode = CipherMode.ECB;
+        aes.Padding = PaddingMode.None;
+        int use = length - length % 16;
+        var dst = new byte[length];
+        if (use > 0)
+        {
+            using var dec = aes.CreateDecryptor();
+            dec.TransformBlock(src, offset, use, dst, 0);
+        }
+        if (use < length) Array.Copy(src, offset + use, dst, use, length - use);
+        return dst;
+    }
+
+    private static long Align16(long n) => (n + 15) / 16 * 16;
 
     /// <summary>
     /// 条目头长度。这是拿官方 UnrealPak 4.25 造的包逐字节数出来的：偏移、大小、未压缩大小、
@@ -423,10 +486,13 @@ public sealed class UnrealPakSource : IArchiveSource
         int header = HeaderSize(version, Math.Max(1, e.BlockCount), e.Method, e.Encrypted);
         if (e.Method == 0)
         {
-            if (e.Size > int.MaxValue) throw new InvalidOperationException("这个文件太大，用解压功能取，别一次读进内存");
-            var buf = new byte[e.Size];
+            long need = e.Encrypted ? Align16(e.Size) : e.Size;
+            if (need > int.MaxValue) throw new InvalidOperationException("这个文件太大，用解压功能取，别一次读进内存");
+            var buf = new byte[need];
             _fs.Seek(e.Offset + header, SeekOrigin.Begin);
             _fs.ReadExactly(buf, 0, buf.Length);
+            if (e.Encrypted) buf = DecryptAes(buf, 0, buf.Length, _key!);
+            if (buf.Length != e.Size) Array.Resize(ref buf, (int)e.Size);
             return buf;
         }
         return Decompress(e, version, null, default);
@@ -436,9 +502,10 @@ public sealed class UnrealPakSource : IArchiveSource
     {
         string method = e.Method > 0 && e.Method < _methods.Length ? _methods[e.Method] : "";
         if (method.Length == 0 || method == "None") method = "Zlib";
-        if (method.StartsWith("Oodle", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("这个 Pak 用 Oodle 压缩，Oodle 是商业库，暂时解不了");
-        if (!method.Equals("Zlib", StringComparison.OrdinalIgnoreCase)
+        bool oodle = method.StartsWith("Oodle", StringComparison.OrdinalIgnoreCase);
+        if (oodle && !OodleDecoder.Available(_path))
+            throw new InvalidDataException(OodleDecoder.HelpText(_path));
+        if (!oodle && !method.Equals("Zlib", StringComparison.OrdinalIgnoreCase)
             && !method.Equals("Gzip", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("这个 Pak 用的压缩方法（" + method + "）暂不支持");
 
@@ -476,6 +543,20 @@ public sealed class UnrealPakSource : IArchiveSource
             ct.ThrowIfCancellationRequested();
             var raw = new byte[lens[i]];
             _fs.ReadExactly(raw, 0, raw.Length);
+            if (e.Encrypted) raw = DecryptAes(raw, 0, raw.Length, _key!);
+
+            if (oodle)
+            {
+                long remain = e.Uncompressed - written;
+                if (remain <= 0) break;
+                int outLen = (int)Math.Min(e.BlockSize > 0 ? e.BlockSize : remain, remain);
+                var plain = new byte[outLen];
+                int got = OodleDecoder.Decompress(raw, raw.Length, plain, outLen, _path);
+                if (got <= 0) throw new InvalidDataException("Oodle 解压没成功，多半是 dll 版本或压缩档位不匹配");
+                if (outBuf != null) { Array.Copy(plain, 0, outBuf, (int)written, got); written += got; }
+                else ((Stream?)sink ?? ms!).Write(plain, 0, got);
+                continue;
+            }
             using var src = new MemoryStream(raw);
             Stream dec = method.Equals("Gzip", StringComparison.OrdinalIgnoreCase)
                 ? new GZipStream(src, CompressionMode.Decompress)
@@ -547,14 +628,26 @@ public sealed class UnrealPakSource : IArchiveSource
                         int header = HeaderSize(_version, Math.Max(1, e.BlockCount), e.Method, e.Encrypted);
                         _fs.Seek(e.Offset + header, SeekOrigin.Begin);
                         long left = e.Size;
-                        var buf = new byte[1 << 16];
+                        // 加密的条目按 16 字节对齐落盘，读完先解一段再截掉补齐的尾巴
+                        var buf = new byte[1 << 20];
                         while (left > 0)
                         {
                             ct.ThrowIfCancellationRequested();
-                            int n = _fs.Read(buf, 0, (int)Math.Min(buf.Length, left));
+                            int want = (int)Math.Min(buf.Length, e.Encrypted ? Align16(left) : left);
+                            int n = _fs.Read(buf, 0, want);
                             if (n <= 0) throw new EndOfStreamException("Pak 被截断");
-                            dst.Write(buf, 0, n);
-                            left -= n;
+                            if (e.Encrypted)
+                            {
+                                var plain = DecryptAes(buf, 0, n, _key!);
+                                int use = (int)Math.Min(left, (long)n);
+                                dst.Write(plain, 0, use);
+                                left -= use;
+                            }
+                            else
+                            {
+                                dst.Write(buf, 0, n);
+                                left -= n;
+                            }
                         }
                     }
                     else Decompress(e, _version, dst, ct);
@@ -582,6 +675,11 @@ public sealed class UnrealPakSource : IArchiveSource
 
     public void Dispose() => _fs.Dispose();
 }
+
+
+
+
+
 
 
 
