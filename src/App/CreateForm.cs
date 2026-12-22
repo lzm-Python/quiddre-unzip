@@ -21,6 +21,8 @@ public sealed class CreateForm : Form
     private readonly ListBox _list = new();
     private readonly ComboBox _format = new();
     private readonly ComboBox _level = new();
+    private readonly ComboBox _volume = new();
+    private readonly TextBox _pwd = new();
     private readonly Field _out = new();
     private readonly Label _hint = new();
     private readonly ThinBar _bar = new();
@@ -114,12 +116,12 @@ public sealed class CreateForm : Form
         listHost.Controls.Add(listBox);
 
         // ===== 选项区 =====
-        var opt = new Panel { Dock = DockStyle.Bottom, Height = 132, BackColor = Color.White, Padding = new Padding(18, 0, 18, 0) };
+        var opt = new Panel { Dock = DockStyle.Bottom, Height = 178, BackColor = Color.White, Padding = new Padding(18, 0, 18, 0) };
         var lFmt = new Label { Text = "格式", Font = Ui.F(8.8f), ForeColor = Ui.Ink2, AutoSize = true, Location = new Point(19, 10) };
         _format.DropDownStyle = ComboBoxStyle.DropDownList;
         _format.FlatStyle = FlatStyle.Flat;
         _format.Font = Ui.F(9.3f);
-        _format.Items.AddRange(new object[] { "ZIP（兼容优先）", "QUP（自家格式，更小）", "TAR.GZ（Linux）", "TAR（不压缩）", "GZ（单文件）" });
+        _format.Items.AddRange(new object[] { "ZIP（兼容优先）", "QUP（自家格式，更小）", "TAR.GZ（Linux）", "TAR（不压缩）", "GZ（单文件）", "7Z（更小，可加密）" });
         _format.SelectedIndex = 1;
         _format.SetBounds(66, 4, 210, 26);
 
@@ -132,20 +134,55 @@ public sealed class CreateForm : Form
         _level.SetBounds(346, 4, 200, 26);
 
         var lOut = new Label { Text = "存到", Font = Ui.F(8.8f), ForeColor = Ui.Ink2, AutoSize = true, Location = new Point(19, 50) };
-        _out.SetBounds(66, 44, Width - 200, 34);
-        _out.Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right;
+        _out.SetBounds(66, 44, 300, 34);
+        _out.Anchor = AnchorStyles.Left | AnchorStyles.Top;
         var browse = new FlatButton("浏览", null, FlatButton.Kind.Ghost, 72) { Height = 34 };
-        browse.SetBounds(Width - 108, 44, 72, 34);
-        browse.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        browse.Anchor = AnchorStyles.Left | AnchorStyles.Top;
         browse.Click += (_, _) => Browse();
+
+        // 分卷 + 密码：只有 ZIP 和 7Z 能选，别的格式这两项会自己灰掉
+        var lVol = new Label { Text = "分卷", Font = Ui.F(8.8f), ForeColor = Ui.Ink2, AutoSize = true, Location = new Point(19, 92) };
+        _volume.DropDownStyle = ComboBoxStyle.DropDownList;
+        _volume.FlatStyle = FlatStyle.Flat;
+        _volume.Font = Ui.F(9.3f);
+        _volume.Items.AddRange(new object[] { "不分卷", "100 MB", "700 MB（CD）", "1 GB", "2 GB", "4 GB" });
+        _volume.SelectedIndex = 0;
+        _volume.SetBounds(66, 86, 210, 26);
+
+        var lPwd = new Label { Text = "密码", Font = Ui.F(8.8f), ForeColor = Ui.Ink2, AutoSize = true, Location = new Point(300, 92) };
+        _pwd.Font = Ui.F(9.3f);
+        _pwd.BorderStyle = BorderStyle.FixedSingle;
+        _pwd.PasswordChar = '●';
+        _pwd.SetBounds(346, 86, 200, 26);
+        var pwdTip = new Label
+        {
+            Text = "留空不加密",
+            Font = Ui.F(8f),
+            ForeColor = Ui.Ink3,
+            AutoSize = true,
+            Location = new Point(552, 92)
+        };
 
         _hint.AutoSize = false;
         _hint.Font = Ui.F(8.5f);
         _hint.ForeColor = Ui.Ink3;
-        _hint.SetBounds(19, 86, Width - 40, 36);
-        _hint.Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right;
+        _hint.SetBounds(19, 120, 600, 50);
+        _hint.Anchor = AnchorStyles.Left | AnchorStyles.Top;
 
-        opt.Controls.AddRange(new Control[] { lFmt, _format, lLvl, _level, lOut, _out, browse, _hint });
+        opt.Controls.AddRange(new Control[] { lFmt, _format, lLvl, _level, lOut, _out, browse, lVol, _volume, lPwd, _pwd, pwdTip, _hint });
+
+        // 选项区宽度以容器实际宽度为准：直接用窗体宽度算出来的值会差一圈，
+        // 表现就是"存到"那一行跑到窗口外面去（浏览按钮被挤出可视区）。
+        void LayoutRow()
+        {
+            int right = opt.ClientSize.Width - 18;
+            browse.SetBounds(right - 72, 44, 72, 34);
+            _out.SetBounds(66, 44, Math.Max(160, browse.Left - 12 - 66), 34);
+            _hint.SetBounds(19, 120, Math.Max(200, right - 19), 50);
+            pwdTip.Left = Math.Min(pwdTip.Left, right - pwdTip.Width);
+        }
+        opt.SizeChanged += (_, _) => LayoutRow();
+        LayoutRow();
 
         // ===== 底部 =====
         var foot = new Panel { Dock = DockStyle.Bottom, Height = 62, BackColor = Ui.Soft };
@@ -159,7 +196,7 @@ public sealed class CreateForm : Form
 
         _bar.SetBounds(18, 48, Width - 36, 4);
         _bar.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
-        _bar.BackColor = Color.Transparent;
+        // 不要设 Color.Transparent：这个进度条是自己画的，OnPaint 里已经用父容器的底色清过一遍
 
         _start = new FlatButton("开始压缩", null, FlatButton.Kind.Primary, 104) { Height = 34 };
         _start.Anchor = AnchorStyles.Top | AnchorStyles.Right;
@@ -182,7 +219,7 @@ public sealed class CreateForm : Form
             if (_running) { try { _cts?.Cancel(); } catch { } _hint.Text = "正在取消…"; }
             else DialogResult = DialogResult.Cancel;
         };
-        _format.SelectedIndexChanged += (_, _) => SyncExtension();
+        _format.SelectedIndexChanged += (_, _) => { SyncExtension(); SyncCapability(); };
         btnFile.Click += (_, _) => AddFiles();
         btnDir.Click += (_, _) => AddFolder();
         btnDel.Click += (_, _) => RemoveSelected();
@@ -283,15 +320,32 @@ public sealed class CreateForm : Form
         2 => ".tar.gz",
         3 => ".tar",
         4 => ".gz",
+        5 => ".7z",
         _ => ".zip"
     };
+
+    /// <summary>只有 ZIP 和 7Z 走 7z 内核，能加密、能分卷。别的格式把这两项灰掉，别让人选了白选。</summary>
+    private bool EngineWrite => _format.SelectedIndex == 0 || _format.SelectedIndex == 5;
+
+    private void SyncCapability()
+    {
+        bool on = EngineWrite;
+        _volume.Enabled = on;
+        _pwd.Enabled = on;
+        if (!on)
+        {
+            _volume.SelectedIndex = 0;
+            _pwd.Text = "";
+        }
+        SyncHint();
+    }
 
     private void SyncExtension()
     {
         string cur = _out.Box.Text.Trim();
         if (cur.Length == 0) return;
         string without = cur;
-        foreach (var ext in new[] { ".qup", ".tar.gz", ".tar", ".gz", ".zip" })
+        foreach (var ext in new[] { ".qup", ".tar.gz", ".tar", ".gz", ".zip", ".7z" })
             if (cur.EndsWith(ext, StringComparison.OrdinalIgnoreCase)) { without = cur[..^ext.Length]; break; }
         _out.Box.Text = without + Extension();
     }
@@ -320,7 +374,8 @@ public sealed class CreateForm : Form
         long size = _list.Items.Cast<Item>().Sum(i => i.Size);
         _hint.Text = n == 0
             ? "还没加东西。把文件或文件夹拖进这个窗口也行。"
-            : $"{n} 项 · 共 {Ui.Size(size)}。压缩时内存只占一块 4 MB，压 4 TB 也不会撑爆。";
+            : $"{n} 项 · 共 {Ui.Size(size)}" +
+              (EngineWrite ? "，密码留空就是不加密，选分卷会切成 .001/.002" : "，这个格式不支持加密和分卷");
     }
 
     private void DrawListItem(object? sender, DrawItemEventArgs e)
@@ -366,12 +421,35 @@ public sealed class CreateForm : Form
             2 => OutFormat.TarGz,
             3 => OutFormat.Tar,
             4 => OutFormat.Gz,
+            5 => OutFormat.SevenZip,
             _ => OutFormat.Zip
         };
         if (fmt == OutFormat.Gz && _list.Items.Count != 1)
         {
             MessageBox.Show(this, "GZ 只能压单个文件。", "Quiddre Unzip");
             return;
+        }
+
+        // 分卷 / 密码只有 ZIP、7Z 走得到，别的格式上面已经灰掉了
+        CreateOptions? opts = null;
+        if (EngineWrite)
+        {
+            long vol = _volume.SelectedIndex switch
+            {
+                1 => 100L * 1024 * 1024,
+                2 => 700L * 1024 * 1024,
+                3 => 1024L * 1024 * 1024,
+                4 => 2L * 1024 * 1024 * 1024,
+                5 => 4L * 1024 * 1024 * 1024,
+                _ => 0L
+            };
+            string? pwd = _pwd.Text.Length > 0 ? _pwd.Text : null;
+            if (pwd != null && pwd.Length < 4)
+            {
+                MessageBox.Show(this, "密码太短了，至少四个字符。", "Quiddre Unzip");
+                return;
+            }
+            opts = new CreateOptions { Password = pwd, VolumeBytes = vol };
         }
 
         var paths = _list.Items.Cast<Item>().Select(i => i.Path).ToList();
@@ -393,13 +471,16 @@ public sealed class CreateForm : Form
         {
             try
             {
-                Creator.Create(paths, outFile, fmt, level, progress, _cts.Token);
+                string made = Creator.Create(paths, outFile, fmt, level, progress, _cts.Token, opts);
                 BeginInvoke(() =>
                 {
                     _bar.Value = 100;
                     _running = false;
                     _cts = null;
-                    ResultPath = outFile;
+                    // 分卷时真正生成的是 .001 那一卷，结果路径以实际文件为准
+                    ResultPath = made;
+                    if (File.Exists(made) && !string.Equals(made, outFile, StringComparison.OrdinalIgnoreCase))
+                        _out.Box.Text = made;
                     DialogResult = DialogResult.OK;
                     Close();
                 });
