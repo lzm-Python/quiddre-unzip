@@ -14,6 +14,48 @@
       "Error": null
     },
     {
+      "File": "cpk/layla-itoc-only.cpk",
+      "Format": "CriWare CPK 资源包",
+      "Items": [],
+      "Failed": 0,
+      "Error": "打不开：可能是很少见的压缩方式，或者文件在传输中坏了一点。  换个来源重新下一份；如果别的软件能打开，把那个软件的名字告诉我，我再对着它补。  详情：识别为 CriWare CPK 资源包；专用解码：这个 CPK 没有 TOC（可能是只有一层的旧包），暂不支持"
+    },
+    {
+      "File": "cpk/layla-named.cpk",
+      "Format": "CriWare CPK 资源包",
+      "Items": [
+        {
+          "Path": "bgm/zeros.dat",
+          "Size": 204800,
+          "Md5": "missing"
+        },
+        {
+          "Path": "text/说明.txt",
+          "Size": 88424,
+          "Md5": "missing"
+        },
+        {
+          "Path": "raw/noise.bin",
+          "Size": 30720,
+          "Md5": "EC3D594E50794AC096CE1373B204CCD3"
+        },
+        {
+          "Path": "tiny/三字节.txt",
+          "Size": 276,
+          "Md5": "missing"
+        }
+      ],
+      "Failed": 3,
+      "Error": null
+    },
+    {
+      "File": "cpk/layla-noname-toc.cpk",
+      "Format": "CriWare CPK 资源包",
+      "Items": [],
+      "Failed": 0,
+      "Error": "打不开：可能是很少见的压缩方式，或者文件在传输中坏了一点。  换个来源重新下一份；如果别的软件能打开，把那个软件的名字告诉我，我再对着它补。  详情：识别为 CriWare CPK 资源包；专用解码：CPK 的 TOC 里没有读到任何文件条目"
+    },
+    {
       "File": "cpk/real-cpk-content-relative-masked.cpk",
       "Format": "CriWare CPK 资源包",
       "Items": [
