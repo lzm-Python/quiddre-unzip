@@ -369,10 +369,81 @@ public sealed class MainForm : Form
         {
             if (ex is PasswordRequiredException) return;
             _status.Current = "打开失败";
+
+            // 缺 Oodle 库不是“包坏了”，先把补库这一步摆在前面
+            if (OfferOodle(ex.Message))
+            {
+                OpenArchive(path);
+                return;
+            }
+
             string title = ex is ArchiveOpenException ? "打不开这个包" : "Quiddre Unzip";
-            MessageBox.Show(this, ex.Message, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            var ask = MessageBox.Show(this,
+                ex.Message + "\n\n要不要顺手导出一份诊断报告？" +
+                "报告里只有文件大小、头尾字节、格式判定和报错原文，不含压缩包里的内容。" +
+                "把那个 txt 发回来，就能照着真实数据定位。",
+                title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            if (ask == DialogResult.Yes) ExportDiag(ex, path);
         }
     }
+
+    /// <summary>
+    /// 报错里提到 Oodle 时，问一句要不要手指定 oo2core dll。返回 true 表示用户指完了、可以重试打开。
+    /// </summary>
+    private bool OfferOodle(string? message)
+    {
+        if (message == null || !message.Contains("Oodle") || !message.Contains("oo2core")) return false;
+        if (MessageBox.Show(this,
+                message + "\n\n要现在指一下那个 dll 在哪吗？指一次就记住了，以后不用再指。",
+                "缺 Oodle 解压库", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            return false;
+
+        using var dlg = new OpenFileDialog
+        {
+            Title = "选游戏目录里的 oo2core_*_win64.dll",
+            Filter = "Oodle 解压库|oo2core*.dll|所有 dll|*.dll",
+            CheckFileExists = true
+        };
+        if (dlg.ShowDialog(this) != DialogResult.OK) return false;
+
+        Settings.OodleDll = dlg.FileName;
+        Quiddre.Core.Formats.Unreal.OodleDecoder.Reset();
+        return true;
+    }
+
+    private void ExportDiag(Exception? error, string? path, string? extra = null)
+    {
+        try
+        {
+            string file = Quiddre.Core.Diagnostics.DiagReport.Write(path, error, AppVersion(), extra);
+            _status.Current = "诊断报告：" + Path.GetFileName(file);
+            if (MessageBox.Show(this, "报告已存到：\n" + file + "\n\n打开它所在的文件夹吗？",
+                    "诊断报告", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                Process.Start("explorer.exe", "/select,\"" + file + "\"");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "报告没写成：" + ex.Message, "Quiddre Unzip", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    /// <summary>解压有跳过时的收尾：先看是不是缺 Oodle 库，再问要不要把失败原文导成报告。</summary>
+    private void ExportFailed(ExtractReport rep)
+    {
+        bool oodle = rep.Errors.Any(e => e.Contains("oo2core"));
+        if (oodle && OfferOodle("这个包里有文件是用 Oodle 压的，缺解压库，所以没解开。"))
+        {
+            MessageBox.Show(this, "记住了。再点一次解压就行。", "Quiddre Unzip", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        if (MessageBox.Show(this,
+                "要不要把这次失败的条目导成诊断报告？只记名字和报错原文，不含文件内容。",
+                "诊断报告", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            ExportDiag(null, _currentPath, "解压失败（共 " + rep.Failed + " 条，这里最多记 40 条）：\n" + rep.ErrorText(40));
+    }
+
+    private static string AppVersion() => Application.ProductVersion.Split('+')[0];
 
     private static string BadgeOf(string path)
     {
@@ -496,6 +567,7 @@ public sealed class MainForm : Form
                     $"解出 {rep.Ok} 个文件，{rep.Failed} 个没成功。\n\n前几条：\n{rep.ErrorText(8)}" +
                     (log != null ? $"\n\n完整清单：{log}" : ""),
                     "解压完成（有跳过）", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                ExportFailed(rep);
                 return;
             }
 
