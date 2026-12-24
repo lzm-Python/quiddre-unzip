@@ -38,10 +38,15 @@ public sealed class ArchiveOpenException : InvalidOperationException
     public OpenFailReason Reason { get; }
     public string? Detail { get; }
 
-    public ArchiveOpenException(OpenFailReason reason, string message, string? detail = null)
+    /// <summary>兜底链每一跳的原始异常。诊断报告用，界面不显示。</summary>
+    public IReadOnlyList<OpenDiagnosis.Attempt> Attempts { get; } = Array.Empty<OpenDiagnosis.Attempt>();
+
+    public ArchiveOpenException(OpenFailReason reason, string message, string? detail = null,
+                                IReadOnlyList<OpenDiagnosis.Attempt>? attempts = null)
         : base(message)
     {
         Reason = reason;
         Detail = detail;
+        if (attempts != null) Attempts = attempts;
     }
 }
