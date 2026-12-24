@@ -27,7 +27,7 @@ public static class OpenDiagnosis
             return new ArchiveOpenException(OpenFailReason.MissingVolume,
                 "这个包是分卷压缩，缺了下一卷：" + Path.GetFileName(next) + "\n\n" +
                 "把同一组的分卷（" + string.Join("、", SiblingPattern(next)) + "）都放进同一个文件夹，" +
-                "然后从任意一卷打开就行。\n\n详情：" + detail, detail);
+                "然后从任意一卷打开就行。\n\n详情：" + detail, detail, attempts);
         }
 
         // 文件像没下完
@@ -35,7 +35,7 @@ public static class OpenDiagnosis
         {
             return new ArchiveOpenException(OpenFailReason.Truncated,
                 "这个包像是没下完或者被截断了：文件末尾少了压缩包该有的目录结构。\n\n" +
-                "重新下一遍通常就好了；如果是网盘预览下载的，改用「下载」按钮别用预览。\n\n详情：" + detail, detail);
+                "重新下一遍通常就好了；如果是网盘预览下载的，改用「下载」按钮别用预览。\n\n详情：" + detail, detail, attempts);
         }
 
         // 只认不解
@@ -43,7 +43,7 @@ public static class OpenDiagnosis
         {
             return new ArchiveOpenException(OpenFailReason.Unsupported,
                 "这是 " + fmt.Name + "，这个版本只能认出来，还解不开。\n\n" +
-                "要里面的东西，得用官方的解包工具先解开，再拿解出来的文件给我。\n\n详情：" + detail, detail);
+                "要里面的东西，得用官方的解包工具先解开，再拿解出来的文件给我。\n\n详情：" + detail, detail, attempts);
         }
 
         // 缺 7z 内核（只有"找不到 7z.exe"才算，别把"7z 也读不了"混进来）
@@ -52,7 +52,7 @@ public static class OpenDiagnosis
         {
             return new ArchiveOpenException(OpenFailReason.EngineMissing,
                 "这个格式要用随包的 7-Zip 内核来解，但现在没找到 7z.exe。\n\n" +
-                "把 tools 文件夹和程序放在一起，或者重装一次就带回来了。\n\n详情：" + detail, detail);
+                "把 tools 文件夹和程序放在一起，或者重装一次就带回来了。\n\n详情：" + detail, detail, attempts);
         }
 
         // 三套都不认：损坏或太新
@@ -67,12 +67,12 @@ public static class OpenDiagnosis
         {
             return new ArchiveOpenException(OpenFailReason.Corrupt,
                 "打不开：这个文件的内容坏了，或者被别的东西改过。\n\n" +
-                "三套解码（专用解码、7-Zip 内核、通用解码）都读不出来。可以拿原始来源重新下一份。\n\n详情：" + detail, detail);
+                "三套解码（专用解码、7-Zip 内核、通用解码）都读不出来。可以拿原始来源重新下一份。\n\n详情：" + detail, detail, attempts);
         }
 
         return new ArchiveOpenException(OpenFailReason.Unknown,
             "打不开：可能是很少见的压缩方式，或者文件在传输中坏了一点。\n\n" +
-            "换个来源重新下一份；如果别的软件能打开，把那个软件的名字告诉我，我再对着它补。\n\n详情：" + detail, detail);
+            "换个来源重新下一份；如果别的软件能打开，把那个软件的名字告诉我，我再对着它补。\n\n详情：" + detail, detail, attempts);
     }
 
     private static string FirstMessage(IReadOnlyList<Attempt> attempts)
