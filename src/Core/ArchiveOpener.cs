@@ -97,6 +97,12 @@ public static class ArchiveOpener
             // 需要密钥/密码的这种，第一步就把话说清楚了，不要再兜底，直接交回界面去问密码
             if (MentionsPassword(ex.Message) && fmt.Kind == ReaderKind.UnrealPak)
                 throw new PasswordRequiredException(password != null, ex.Message);
+
+            // Oodle 解压库缺失/位数不对：包本身没问题，别让兜底链把它说成“文件坏了”
+            if (ex.Message.Contains("Oodle") && ex.Message.Contains("oo2core"))
+                throw new ArchiveOpenException(OpenFailReason.EngineMissing, ex.Message,
+                    "Oodle 解压库缺失或加载失败", attempts);
+
             attempts.Add(new OpenDiagnosis.Attempt("专用解码", ex));
         }
 
