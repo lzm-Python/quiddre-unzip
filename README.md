@@ -495,4 +495,14 @@ UE `.pak` 这一轮的进展（没做完，照实写）：用 Epic 官方 Unreal
 
 个人项目，永久免费，不含广告与推广。
 
+## 网页版（浏览器里直接开包）
 
+`docs/index.html`，单文件，没有任何外部依赖，也不联网：把包拖进去就能看目录树、点文件看内容，再单独或整包拿出来。地址是仓库的 Pages 站点。
+
+- 认 ZIP（含 zip64、GBK 文件名、存储/Deflate/Zstd）、TAR、TAR.GZ、GZ，以及自研 QUP；
+- 图片和文本直接看，其他给一段十六进制外加下载；
+- "全部解压"会在浏览器里重新打一个 ZIP（只存储不压缩，原样拿走）；
+- 7Z、RAR、XZ、BZ2 和游戏资源包（PAK/CPK/PSARC/XP3）不做，这类回桌面版；
+- 解压走浏览器自带的 `DecompressionStream`，需要 Chrome 103+ / Edge 110+ / Firefox 113+ / Safari 16.4+。
+
+网页版的读包内核与桌面版共用同一套格式定义（QUP 结构见 [QUP-SPEC.md](QUP-SPEC.md)），不是另起一套。
