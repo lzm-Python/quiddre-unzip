@@ -699,16 +699,8 @@ public sealed class MainForm : Form
 
     private void ShowAbout()
     {
-        string ver = Application.ProductVersion.Split('+')[0];
-        MessageBox.Show(this,
-            $"Quiddre Unzip {ver}\n\n免安装解压工具\n" +
-            "压缩：ZIP、QUP、TAR、TAR.GZ、GZ（文件、文件夹都行）\n" +
-            "解压：常见 50+ 格式，含 7z 极限压缩的大包\n" +
-            "附加：APK 应用信息解析\n\n" +
-            "本软件永久免费，不含广告。\n\n" +
-            "© 2026 Quiddre (LZM). All Rights Reserved.\n" +
-            "本软件为 Quiddre 生态系统的一部分，遵循开源协议，30年不闭源。",
-            "关于 Quiddre Unzip", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        using var dlg = new AboutForm();
+        dlg.ShowDialog(this);
     }
 }
 
