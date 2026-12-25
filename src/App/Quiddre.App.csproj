@@ -10,7 +10,7 @@
     <RootNamespace>Quiddre.App</RootNamespace>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
-    <Version>1.7.2</Version>
+    <Version>1.7.3</Version>
     <ApplicationIcon Condition="Exists('app.ico')">app.ico</ApplicationIcon>
   </PropertyGroup>
 
@@ -21,6 +21,8 @@
   <ItemGroup>
     <EmbeddedResource Include="..\..\tools\7z.exe" LogicalName="7z.exe" Condition="Exists('..\..\tools\7z.exe')" />
     <EmbeddedResource Include="..\..\tools\7z.dll" LogicalName="7z.dll" Condition="Exists('..\..\tools\7z.dll')" />
+    <!-- 网页版随包发一份：发布的目录里就会出现 网页版.html，双击即可离线用，关于窗口里也能直接打开 -->
+    <Content Include="..\..\web\index.html" Link="网页版.html" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\web\index.html')" />
   </ItemGroup>
 
   <!-- 瘦身：自包含运行时里会整套塞入 WPF 与设计器，本程序只用 WinForms，打包前直接剔除。 -->
