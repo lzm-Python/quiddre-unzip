@@ -4,85 +4,1012 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quiddre Unzip · 网页版</title>
-<meta name="description" content="拖进 ZIP 直接看内容，不上传、不联网、不需要安装。">
+<meta name="description" content="把 ZIP / QUP / TAR / GZ 拖进浏览器就能看目录、看内容、拿出来。全程本地解压，不联网、不上传。">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
+<style>
+  :root{
+    --accent:#5B5BD6; --accent-dark:#4646C4; --accent-soft:#EEEEFB; --accent-line:#DEDEF8;
+    --ink:#14161A; --ink2:#5A616B; --ink3:#8A929D;
+    --line:#E6E8EC; --line2:#EEF0F3; --soft:#FAFAFB; --hover:#F4F5F8;
+    --ok:#1F9D6B; --warn:#D97706;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:#fff; color:var(--ink);
+    font:14px/1.6 "Microsoft YaHei UI","PingFang SC","Noto Sans SC",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased; overflow:hidden;
+  }
+  button{font:inherit;cursor:pointer}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#DCDFE5;border-radius:6px}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  /* ===== 顶栏 ===== */
+  .bar{height:58px;border-bottom:1px solid var(--line2);display:flex;align-items:center;padding:0 14px;gap:10px}
+  .brand{display:flex;align-items:center;gap:9px;margin-right:6px}
+  .mark{width:30px;height:30px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent-line);
+        display:grid;place-items:center;color:var(--accent);font-weight:700;font-size:15px;letter-spacing:-.5px}
+  .brand h1{font-size:15px;margin:0;font-weight:700;letter-spacing:.2px}
+  .brand span{font-size:11px;color:var(--ink3);margin-left:2px}
+  .btn{height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink2);
+       display:inline-flex;align-items:center;gap:6px;transition:.15s;white-space:nowrap}
+  .btn:hover{background:var(--hover);border-color:#D8DBE2}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{background:var(--accent-dark);border-color:var(--accent-dark)}
+  .btn.ghost{border-color:transparent;background:transparent;color:var(--ink3)}
+  .btn.ghost:hover{background:var(--hover);color:var(--ink2)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .grow{flex:1}
+  .chip{font-size:11px;color:var(--ink3);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+
+  /* ===== 主体 ===== */
+  .stage{display:flex;height:calc(100% - 58px - 34px);position:relative}
+  /* 空状态 */
+  .empty{position:absolute;inset:0;display:grid;place-items:center;padding:24px}
+  .drop{width:100%;max-width:760px;height:100%;max-height:520px;border:1.5px dashed #D3D7DF;border-radius:14px;
+        display:grid;place-items:center;text-align:center;transition:.18s;background:#fff}
+  .drop.hot{border-color:var(--accent);background:#FBFBFF}
+  .dropin{padding:24px}
+  .bigmark{width:64px;height:64px;border-radius:18px;background:var(--accent-soft);margin:0 auto 18px;
+           display:grid;place-items:center;color:var(--accent)}
+  .drop h2{margin:0 0 8px;font-size:17px;font-weight:700}
+  .drop p{margin:0 0 4px;color:var(--ink3);font-size:12.5px}
+  .dropline{margin-top:22px;color:#B4BAC4;font-size:11.5px;letter-spacing:.4px}
+  .drop .pick{margin-top:20px}
+  .errnote{display:none;margin:16px auto 0;max-width:660px;text-align:left;background:#FDF3F2;border:1px solid #F5D8D4;
+           color:#8C2F26;border-radius:9px;padding:10px 13px;font-size:12.5px;line-height:1.65}
+  .errnote.on{display:block}
+  .errnote b{display:block;margin-bottom:2px}
+
+  /* 工作区 */
+  .work{display:none;width:100%;height:100%}
+  .work.on{display:flex}
+  .left{width:46%;min-width:320px;max-width:640px;display:flex;flex-direction:column;border-right:1px solid var(--line2)}
+  .meta{background:var(--soft);border-bottom:1px solid var(--line);padding:10px 14px 11px}
+  .metatop{display:flex;align-items:center;gap:8px}
+  .badge{font-size:10.5px;font-weight:700;color:var(--accent);background:var(--accent-soft);
+         border:1px solid var(--accent-line);border-radius:5px;padding:1px 6px;letter-spacing:.3px}
+  .fname{font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .metasub{color:var(--ink3);font-size:11.5px;margin-top:3px}
+  .tools{display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line2);align-items:center}
+  .search{flex:1;height:30px;border:1px solid var(--line);border-radius:7px;padding:0 10px;color:var(--ink);
+          outline:none;background:#fff;font:inherit;font-size:12.5px}
+  .search:focus{border-color:var(--accent-line);box-shadow:0 0 0 3px rgba(91,91,214,.08)}
+  .list{flex:1;overflow:auto;padding:4px 0 40px}
+  .row{display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;cursor:default;user-select:none}
+  .row:hover{background:var(--hover)}
+  .row.dir{font-weight:600;color:var(--ink)}
+  .row.sel{background:var(--accent-soft)}
+  .row .caret{width:12px;color:var(--ink3);font-size:10px;flex:none}
+  .row .ico{width:20px;height:20px;flex:none;display:grid;place-items:center;border-radius:5px;
+            background:var(--soft);color:var(--ink3);font-size:10px;font-weight:700}
+  .row .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.8px}
+  .row .sz{color:var(--ink3);font-size:11.5px;flex:none;font-variant-numeric:tabular-nums}
+  .row .enc{color:var(--warn);font-size:10.5px;flex:none}
+  .hint{padding:18px 16px;color:var(--ink3);font-size:12.5px}
+
+  /* 预览 */
+  .right{flex:1;display:flex;flex-direction:column;min-width:0}
+  .pvhead{height:46px;border-bottom:1px solid var(--line2);display:flex;align-items:center;gap:8px;padding:0 14px}
+  .pvhead .t{font-weight:700;font-size:12.8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+  .pvbody{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+  .pvempty{flex:1;display:grid;place-items:center;color:var(--ink3);font-size:12.5px;text-align:center;padding:24px}
+  .pvimg{max-width:100%;max-height:100%;margin:auto;border-radius:10px;border:1px solid var(--line2);background:#fff}
+  .pvtext{margin:0;font:12.5px/1.75 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+          white-space:pre-wrap;word-break:break-word;color:#22252B;background:var(--soft);
+          border:1px solid var(--line2);border-radius:10px;padding:12px}
+  .pvnote{font-size:12px;color:var(--ink3)}
+  .pvactions{display:flex;gap:8px;flex-wrap:wrap}
+  .hex{font:12px/1.8 ui-monospace,Consolas,monospace;color:var(--ink2);background:var(--soft);
+       border:1px solid var(--line2);border-radius:10px;padding:12px;white-space:pre-wrap}
+
+  /* 状态栏 */
+  .status{height:34px;border-top:1px solid var(--line);background:var(--soft);display:flex;align-items:center;
+          padding:0 14px;gap:10px;font-size:11.5px;color:var(--ink3)}
+  .status .r{margin-left:auto;color:#B4BAC4}
+
+  /* 提示条 */
+  .toast{position:fixed;left:50%;bottom:52px;transform:translate(-50%,12px);background:#23262D;color:#fff;
+         font-size:12.5px;padding:9px 16px;border-radius:9px;opacity:0;pointer-events:none;transition:.22s;max-width:80vw;z-index:9}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .toast.bad{background:#8C2F26}
+</style>
 </head>
 <body>
 
-<header class="bar">
+<div class="bar">
   <div class="brand">
-    <svg class="mark" viewBox="0 0 40 40" aria-hidden="true">
-      <circle cx="20" cy="20" r="16.5" fill="none" stroke="#3B3E8F" stroke-width="3"/>
-      <path d="M20 3.5v33" stroke="#F5872E" stroke-width="0"/>
-      <path d="M27 27l6 7" stroke="#F5872E" stroke-width="4" stroke-linecap="round"/>
-      <rect x="16" y="10" width="3" height="4" fill="#F5872E"/>
-      <rect x="21" y="10" width="3" height="4" fill="#F5872E"/>
-      <rect x="16" y="15" width="3" height="4" fill="#F5872E"/>
-      <rect x="21" y="15" width="3" height="4" fill="#F5872E"/>
-      <rect x="16" y="20" width="3" height="3" fill="#F5872E"/>
-    </svg>
-    <div>
-      <b>Quiddre Unzip</b>
-      <span>网页版 · 纯本地解压</span>
+    <div class="mark">Q</div>
+    <h1>Quiddre Unzip<span>网页版</span></h1>
+  </div>
+  <button class="btn primary" id="btnOpen">打开压缩包</button>
+  <button class="btn ghost" id="btnClose" disabled>关闭</button>
+  <div class="grow"></div>
+  <span class="chip" id="chipFmt">ZIP · QUP · TAR · GZ</span>
+</div>
+
+<div class="stage">
+  <!-- ===== 视图：空状态 ===== -->
+  <div class="empty" id="empty">
+    <div class="drop" id="drop">
+      <div class="dropin">
+        <div class="bigmark">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M12 3v11m0 0l-4-4m4 4l4-4" stroke-linecap="round"/>
+            <path d="M4 16v2a3 3 0 003 3h10a3 3 0 003-3v-2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h2>把压缩包拖到这里</h2>
+        <p>ZIP、QUP、TAR、TAR.GZ、GZ，以及 docx / apk / epub 这类其实是 ZIP 的包</p>
+        <p>全部在你自己浏览器里解开，文件不上传</p>
+        <div class="pick"><button class="btn primary" id="btnPick">选择文件</button></div>
+        <div class="errnote" id="errNote"></div>
+        <div class="dropline">ZIP &nbsp;·&nbsp; QUP &nbsp;·&nbsp; TAR &nbsp;·&nbsp; GZ &nbsp;·&nbsp; TAR.GZ &nbsp;·&nbsp; DOCX &nbsp;·&nbsp; APK</div>
+      </div>
     </div>
   </div>
-  <div class="meta" id="meta"></div>
-  <label class="search">
-    <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-    <input id="q" type="search" placeholder="搜索文件名" autocomplete="off">
-  </label>
-</header>
 
-<main id="stage">
-  <section class="drop" id="drop">
-    <div class="drop-inner">
-      <svg viewBox="0 0 64 64" class="drop-icon" aria-hidden="true">
-        <rect x="10" y="20" width="44" height="34" rx="4" fill="none" stroke="#3B3E8F" stroke-width="3"/>
-        <path d="M10 28h44" stroke="#3B3E8F" stroke-width="3"/>
-        <path d="M32 8v22M24 22l8 8 8-8" fill="none" stroke="#F5872E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      <p class="drop-title">把 ZIP 或 QUP 拖到这里</p>
-      <p class="drop-sub">也可以点一下选文件。压缩包只在你的浏览器里解析，一个字节都不会上传。</p>
-      <button class="btn" id="pick" type="button">选择文件</button>
-      <input type="file" id="file" accept=".zip,.qup" hidden>
-      <p class="drop-note">支持 ZIP / APK / JAR / DOCX / XLSX / PPTX / EPUB 等 ZIP 结构，以及自家 QUP 格式；加密包与 RAR、7Z 不处理。</p>
+  <!-- ===== 视图：工作区 ===== -->
+  <div class="work" id="work">
+    <div class="left">
+      <div class="meta">
+        <div class="metatop"><span class="badge" id="mBadge">ZIP</span><span class="fname" id="mName">—</span></div>
+        <div class="metasub" id="mSub">—</div>
+      </div>
+      <div class="tools">
+        <input class="search" id="q" placeholder="搜文件名">
+        <button class="btn" id="btnAll" title="全选（不含文件夹）">全选</button>
+      </div>
+      <div class="tools" style="padding-top:0;border-bottom:1px solid var(--line2)">
+        <button class="btn" id="btnExportSel" disabled>导出选中</button>
+        <button class="btn" id="btnZipAll" disabled style="margin-left:auto">全部解压</button>
+      </div>
+      <div class="list" id="list"></div>
     </div>
-  </section>
-
-  <section class="workspace" id="workspace" hidden>
-    <aside class="list">
-      <div class="list-head">
-        <span id="count"></span>
-        <button class="link" id="clear" type="button">换一个</button>
+    <div class="right">
+      <div class="pvhead">
+        <span class="t" id="pvTitle">预览</span>
+        <button class="btn" id="btnSaveOne" disabled>下载这个</button>
       </div>
-      <div class="tree" id="tree"></div>
-    </aside>
-    <section class="view" id="view">
-      <div class="empty" id="empty">
-        <p>左边点一个文件看看</p>
+      <div class="pvbody" id="pvBody">
+        <div class="pvempty">点左边的文件看内容<br><span style="color:#B4BAC4">图片和文本能直接看，其他给你下载</span></div>
       </div>
-      <div class="preview" id="preview" hidden>
-        <div class="pv-head">
-          <div class="pv-name" id="pvName"></div>
-          <div class="pv-acts">
-            <button class="btn small" id="saveOne" type="button">保存这个</button>
-          </div>
-        </div>
-        <div class="pv-body" id="pvBody"></div>
-        <div class="pv-foot" id="pvFoot"></div>
-      </div>
-    </section>
-  </section>
-</main>
+    </div>
+  </div>
+</div>
 
-<footer class="foot">
-  <span>解析内核自己写的 INFLATE，不引用第三方库。</span>
-  <span>源码：<a href="https://github.com/lzm-Python/quiddre-unzip" target="_blank" rel="noopener">github.com/lzm-Python/quiddre-unzip</a></span>
-</footer>
+<div class="status">
+  <span id="st">就绪 · 拖入压缩包，或点“打开压缩包”</span>
+  <span class="r">Quiddre Unzip Web 1.0 · 全程本地解压 · <a href="https://github.com/lzm-Python/quiddre-unzip" target="_blank" rel="noopener" style="color:inherit">源码</a></span>
+</div>
 
-<div class="toast" id="toast" hidden></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="file" hidden>
 
-<script type="module" src="app.js"></script>
+<script id="core">
+/* ============================================================
+   核心：格式识别与读取
+   只用浏览器自带能力（DecompressionStream / TextDecoder），不引第三方库。
+   每个 archive 对外只有三样东西：kind、entries、read(entry)。
+   ============================================================ */
+
+const CRC_T = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[i] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(u8) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+const TD_UTF8 = new TextDecoder('utf-8');
+const TD_UTF8_F = new TextDecoder('utf-8', { fatal: true });
+let TD_GBK = null;
+function decoderGbk() {
+  if (!TD_GBK) { try { TD_GBK = new TextDecoder('gbk'); } catch { TD_GBK = false; } }
+  return TD_GBK || null;
+}
+
+/** ZIP 里的非 UTF-8 名字：先按 UTF-8 严判，失败再按 GBK（国内老压缩包多是这个），都不行就用原文 */
+function decodeZipName(bytes, utf8Flag) {
+  if (utf8Flag) return TD_UTF8.decode(bytes);
+  try { return TD_UTF8_F.decode(bytes); } catch { }
+  const g = decoderGbk();
+  if (g) { try { return g.decode(bytes); } catch { } }
+  return TD_UTF8.decode(bytes);
+}
+
+async function inflateRaw(u8) {
+  if (typeof DecompressionStream === 'undefined') throw new Error('这个浏览器不支持流式解压（需要 Chrome 103+ / Firefox 113+ / Safari 16.4+）');
+  const s = new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+async function gunzip(u8) {
+  if (typeof DecompressionStream === 'undefined') throw new Error('这个浏览器不支持流式解压');
+  const s = new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+async function unzstd(u8) {
+  try {
+    const s = new Blob([u8]).stream().pipeThrough(new DecompressionStream('zstd'));
+    return new Uint8Array(await new Response(s).arrayBuffer());
+  } catch {
+    throw new Error('这个包用的是 Zstandard，当前浏览器不支持（桌面版能解）');
+  }
+}
+
+const asBytes = async (blob) => new Uint8Array(await blob.arrayBuffer());
+
+/* ---------- 识别 ---------- */
+function sniff(head, size, name) {
+  const n = (name || '').toLowerCase();
+  if (head.length >= 4 && head[0] === 0x50 && head[1] === 0x4B) return 'zip';
+  if (head.length >= 4 && head[0] === 0x51 && head[1] === 0x55 && head[2] === 0x50 && head[3] === 0x31) return 'qup';
+  if (head.length >= 2 && head[0] === 0x1F && head[1] === 0x8B) return 'gz';
+  if (head.length >= 512 && head[257] === 0x75 && head[258] === 0x73 && head[259] === 0x74 && head[260] === 0x61 && head[261] === 0x72) return 'tar';
+  if (head.length >= 6 && head[0] === 0x37 && head[1] === 0x7A && head[2] === 0xBC && head[3] === 0xAF) return '7z';
+  if (head.length >= 7 && head[0] === 0x52 && head[1] === 0x61 && head[2] === 0x72 && head[3] === 0x21) return 'rar';
+  if (head.length >= 6 && head[0] === 0xFD && head[1] === 0x37 && head[2] === 0x7A && head[3] === 0x58) return 'xz';
+  if (head.length >= 3 && head[0] === 0x42 && head[1] === 0x5A && head[2] === 0x68) return 'bz2';
+  if (head.length >= 4 && head[0] === 0x28 && head[1] === 0xB5 && head[2] === 0x2F && head[3] === 0xFD) return 'zst';
+  if (n.endsWith('.tar')) return 'tar';
+  return 'unknown';
+}
+
+const NICE = { zip: 'ZIP', qup: 'QUP', tar: 'TAR', gz: 'GZ', '7z': '7Z', rar: 'RAR', xz: 'XZ', bz2: 'BZ2', zst: 'ZST' };
+
+/* ---------- ZIP ---------- */
+async function openZip(file) {
+  const size = file.size;
+  const tailLen = Math.min(size, 66000);
+  const tail = await asBytes(file.slice(size - tailLen));
+  const dv = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
+
+  let eocd = -1;
+  for (let i = tail.length - 22; i >= 0; i--) {
+    if (tail[i] === 0x50 && tail[i + 1] === 0x4B && tail[i + 2] === 0x05 && tail[i + 3] === 0x06) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('文件末尾没有 ZIP 的中央目录，这个包多半没下完或被截断了');
+
+  let count = dv.getUint16(eocd + 10, true);
+  let cdSize = dv.getUint32(eocd + 12, true);
+  let cdOff = dv.getUint32(eocd + 16, true);
+
+  // ZIP64：三个字段任一溢出就去找 ZIP64 结尾记录
+  if (count === 0xFFFF || cdSize === 0xFFFFFFFF || cdOff === 0xFFFFFFFF) {
+    const locAt = eocd - 20;
+    if (locAt >= 0 && dv.getUint32(locAt, true) === 0x07064B50) {
+      const z64Off = Number(dv.getBigUint64(locAt + 8, true));
+      const z = new DataView(await asBytes(file.slice(z64Off, z64Off + 56)).then(b => b.buffer));
+      if (z.getUint32(0, true) !== 0x06064B50) throw new Error('ZIP64 结尾记录不对，包可能坏了');
+      count = Number(z.getBigUint64(32, true));
+      cdSize = Number(z.getBigUint64(40, true));
+      cdOff = Number(z.getBigUint64(48, true));
+    }
+  }
+  if (cdOff + cdSize > size) throw new Error('ZIP 中央目录越界，包可能被截断');
+
+  const cd = await asBytes(file.slice(cdOff, cdOff + cdSize));
+  const cdv = new DataView(cd.buffer, cd.byteOffset, cd.byteLength);
+  const entries = [];
+  let p = 0;
+
+  while (p + 46 <= cd.length) {
+    if (cdv.getUint32(p, true) !== 0x02014B50) break;
+    const flags = cdv.getUint16(p + 8, true);
+    const method = cdv.getUint16(p + 10, true);
+    const dosTime = cdv.getUint16(p + 12, true);
+    const dosDate = cdv.getUint16(p + 14, true);
+    const crc = cdv.getUint32(p + 16, true);
+    let packed = cdv.getUint32(p + 20, true);
+    let raw = cdv.getUint32(p + 24, true);
+    const nameLen = cdv.getUint16(p + 28, true);
+    const extraLen = cdv.getUint16(p + 30, true);
+    const cmtLen = cdv.getUint16(p + 32, true);
+    const extAttr = cdv.getUint32(p + 38, true);
+    let off = cdv.getUint32(p + 42, true);
+
+    const nameBytes = cd.subarray(p + 46, p + 46 + nameLen);
+    let name = decodeZipName(nameBytes, (flags & 0x800) !== 0);
+
+    // 扩展字段：ZIP64 的 8 字节尺寸与偏移
+    let e = p + 46 + nameLen;
+    const eEnd = e + extraLen;
+    while (e + 4 <= eEnd) {
+      const id = cdv.getUint16(e, true);
+      const len = cdv.getUint16(e + 2, true);
+      if (id === 0x0001) {
+        let q = e + 4;
+        if (raw === 0xFFFFFFFF && q + 8 <= eEnd) { raw = Number(cdv.getBigUint64(q, true)); q += 8; }
+        if (packed === 0xFFFFFFFF && q + 8 <= eEnd) { packed = Number(cdv.getBigUint64(q, true)); q += 8; }
+        if (off === 0xFFFFFFFF && q + 8 <= eEnd) { off = Number(cdv.getBigUint64(q, true)); q += 8; }
+      }
+      e += 4 + len;
+    }
+
+    const isDir = name.endsWith('/') || ((extAttr >>> 16) & 0o170000) === 0o040000;
+    const encrypted = (flags & 1) !== 0;
+    entries.push({
+      path: isDir ? name.replace(/\/+$/, '') : name,
+      size: raw, packed, method, crc, off, isDir, encrypted,
+      mtime: dosToDate(dosDate, dosTime)
+    });
+    p = eEnd + cmtLen;
+  }
+
+  if (!entries.length) throw new Error('这个 ZIP 里没有条目');
+
+  return {
+    kind: 'zip', label: 'ZIP', entries,
+    note: entries.some(x => x.encrypted) ? '包里有加密条目，网页版不处理密码' : '',
+    async read(ent) {
+      if (ent.encrypted) throw new Error('这个条目是加密的，网页版不处理密码');
+      // 本地头里的名字/扩展长度可能与中央目录不同，数据起点按本地头算
+      const lh = await asBytes(file.slice(ent.off, ent.off + 30));
+      const lv = new DataView(lh.buffer);
+      if (lv.getUint32(0, true) !== 0x04034B50) throw new Error('这个条目的本地头找不到，包可能被改过');
+      const dataAt = ent.off + 30 + lv.getUint16(26, true) + lv.getUint16(28, true);
+      const comp = await asBytes(file.slice(dataAt, dataAt + ent.packed));
+
+      let out;
+      if (ent.method === 0) out = comp;
+      else if (ent.method === 8) out = await inflateRaw(comp);
+      else if (ent.method === 93) out = await unzstd(comp);
+      else throw new Error('这个条目用的压缩方式（#' + ent.method + '）网页版解不了，桌面版可以');
+
+      if (ent.crc && crc32(out) !== ent.crc) throw new Error('解出来的内容和校验值不一致，包可能坏了');
+      return out;
+    }
+  };
+}
+
+function dosToDate(d, t) {
+  const y = 1980 + ((d >> 9) & 0x7F), m = (d >> 5) & 0x0F, dd = d & 0x1F;
+  const hh = (t >> 11) & 0x1F, mm = (t >> 5) & 0x3F;
+  if (!y || !m || !dd) return null;
+  return new Date(y, m - 1, dd, hh, mm);
+}
+
+/* ---------- TAR ---------- */
+function cstr(u8) {
+  let i = 0;
+  while (i < u8.length && u8[i] !== 0) i++;
+  return TD_UTF8.decode(u8.subarray(0, i));
+}
+function oct(u8) {
+  const s = cstr(u8).trim();
+  if (!s) return 0;
+  const v = parseInt(s, 8);
+  return Number.isFinite(v) ? v : 0;
+}
+function tarEntries(bytes, base) {
+  const entries = [];
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let p = base || 0;
+  let longName = null, paxPath = null;
+
+  while (p + 512 <= bytes.length) {
+    const h = bytes.subarray(p, p + 512);
+    if (h.every(b => b === 0)) break;
+    // 老格式的校验和能挡掉“这不是 tar”的情况
+    const name = cstr(h.subarray(0, 100));
+    const size = oct(h.subarray(124, 136));
+    const type = String.fromCharCode(h[156] || 0x30);
+    const prefix = cstr(h.subarray(345, 500));
+    const dataAt = p + 512;
+    const dataLen = Math.min(size, Math.max(0, bytes.length - dataAt));
+
+    if (type === 'L') {                        // GNU 长文件名
+      longName = cstr(bytes.subarray(dataAt, dataAt + dataLen)).replace(/\0+$/, '');
+      p = dataAt + Math.ceil(size / 512) * 512;
+      continue;
+    }
+    if (type === 'x' || type === 'X') {        // pax 扩展头
+      const txt = TD_UTF8.decode(bytes.subarray(dataAt, dataAt + dataLen));
+      const m = txt.match(/\d+ path=([^\n]*)\n/);
+      if (m) paxPath = m[1].trim();
+      p = dataAt + Math.ceil(size / 512) * 512;
+      continue;
+    }
+
+    let full = (longName || paxPath) || (prefix ? prefix + '/' + name : name);
+    longName = null; paxPath = null;
+
+    const isDir = type === '5' || full.endsWith('/');
+    entries.push({
+      path: full.replace(/\/+$/, ''),
+      size: isDir ? 0 : size,
+      packed: isDir ? 0 : size,
+      method: 0, crc: 0, off: dataAt, isDir, encrypted: false,
+      mtime: new Date(oct(h.subarray(136, 148)) * 1000 || 0)
+    });
+
+    p = dataAt + Math.ceil(size / 512) * 512;
+  }
+  return entries;
+}
+
+async function openTar(file) {
+  const GUARD = 512 * 1024 * 1024;
+  if (file.size > GUARD) throw new Error('TAR 解包要整个读进内存，这个文件超过 512 MB，请用桌面版');
+  const bytes = await asBytes(file);
+  const entries = tarEntries(bytes, 0);
+  if (!entries.length) throw new Error('这个 TAR 里没有条目');
+  return {
+    kind: 'tar', label: 'TAR', entries, note: '',
+    async read(ent) { return bytes.subarray(ent.off, ent.off + ent.size); }
+  };
+}
+
+/* ---------- GZ（单文件流；里面是 tar 就搭起 tar 目录）---------- */
+async function openGz(file) {
+  const GUARD = 512 * 1024 * 1024;
+  if (file.size > GUARD) throw new Error('GZ 要整个读进内存，这个文件太大，请用桌面版');
+  const raw = await asBytes(file);
+  const plain = await gunzip(raw);
+
+  // 文件名：GZ 头里的 FNAME，没有就从外层文件名去掉 .gz
+  let innerName = '';
+  let p = 10;
+  const flg = raw[3] || 0;
+  if (flg & 4) p += 2 + (raw[p] | (raw[p + 1] << 8));
+  if (flg & 8) {
+    let s = p; while (s < raw.length && raw[s] !== 0) s++;
+    innerName = decodeZipName(raw.subarray(p, s), false);   // GZ 里的文件名同样可能是 GBK
+    p = s + 1;
+  }
+  if (!innerName) {
+    innerName = (file.name || 'data').replace(/\.(gz|tgz)$/i, '');
+    if (/\.tgz$|\.tar\.gz$/i.test(file.name || '')) innerName += '.tar';
+  }
+
+  const looksTar = plain.length > 512 && plain[257] === 0x75 && plain[258] === 0x73;
+  if (looksTar) {
+    const entries = tarEntries(plain, 0);
+    if (entries.length) {
+      return {
+        kind: 'gz', label: 'TAR.GZ', entries, note: '',
+        async read(e) { return plain.subarray(e.off, e.off + e.size); }
+      };
+    }
+  }
+  const one = [{ path: innerName, size: plain.length, packed: raw.length, method: 9, crc: 0, off: 0, isDir: false, encrypted: false, mtime: file.lastModified ? new Date(file.lastModified) : null }];
+  return {
+    kind: 'gz', label: 'GZ', entries: one, note: '',
+    async read() { return plain; }
+  };
+}
+
+/* ---------- QUP（Quiddre 自建归档，规范见仓库 QUP-SPEC.md）---------- */
+async function openQup(file) {
+  const head = await asBytes(file.slice(0, 16));
+  const hv = new DataView(head.buffer);
+  if (head[0] !== 0x51 || head[1] !== 0x55 || head[2] !== 0x50 || head[3] !== 0x31) throw new Error('这不是 QUP 包（魔数不对）');
+  const ver = head[4];
+  if (ver !== 1) throw new Error('这个 QUP 是第 ' + ver + ' 版，网页版只认第 1 版');
+  const nBlocks = hv.getUint32(8, true);
+  const nFiles = hv.getUint32(12, true);
+  if (!nBlocks || !nfE(nFiles)) throw new Error('QUP 头部里的块数/文件数不对');
+  if (nBlocks > 4000000) throw new Error('QUP 块数异常，包可能坏了');
+
+  const tbl = await asBytes(file.slice(16, 16 + 16 * nBlocks));
+  const tv = new DataView(tbl.buffer);
+  const blocks = [];
+  let dataAt = 16 + 16 * nBlocks;
+  for (let i = 0; i < nBlocks; i++) {
+    const rawSize = tv.getUint32(i * 16, true);
+    const compSize = tv.getUint32(i * 16 + 4, true);
+    const method = tbl[i * 16 + 8];
+    const crc = tv.getUint32(i * 16 + 12, true);
+    if (!rawSize || !compSize) throw new Error('QUP 第 ' + (i + 1) + ' 块的尺寸字段是 0，包可能坏了');
+    blocks.push({ rawSize, compSize, method, crc, off: dataAt });
+    dataAt += compSize;
+  }
+  if (dataAt > file.size) throw new Error('QUP 块数据越界，包被截断了');
+
+  const ft = await asBytes(file.slice(dataAt));
+  const fv = new DataView(ft.buffer);
+  const entries = [];
+  let p = 0;
+  for (let i = 0; i < nFiles; i++) {
+    if (p + 2 > ft.length) throw new Error('QUP 文件表中途断了');
+    const n = fv.getUint16(p, true); p += 2;
+    if (p + n + 20 > ft.length) throw new Error('QUP 文件名越界');
+    const name = TD_UTF8.decode(ft.subarray(p, p + n)); p += n;
+    const block = fv.getUint32(p, true); p += 4;
+    const inBlock = fv.getUint32(p, true); p += 4;
+    const size = Number(fv.getBigUint64(p, true)); p += 8;
+    const crc = fv.getUint32(p, true); p += 4;
+    if (block >= blocks.length && size > 0) throw new Error('QUP 文件“' + name + '”的起始块号越界');
+    entries.push({ path: name, size, packed: 0, method: 1, crc, off: block, inBlock, isDir: false, encrypted: false, mtime: null });
+  }
+  if (!entries.length) throw new Error('这个 QUP 里没有文件');
+
+  const cache = new Map();
+  async function blockData(i) {
+    if (cache.has(i)) return cache.get(i);
+    const b = blocks[i];
+    const comp = await asBytes(file.slice(b.off, b.off + b.compSize));
+    let out;
+    if (b.method === 0) out = comp;
+    else if (b.method === 1) out = await inflateRaw(comp);
+    else throw new Error('QUP 第 ' + (i + 1) + ' 块用的压缩方式 #' + b.method + ' 网页版不认识');
+    if (out.length !== b.rawSize) throw new Error('QUP 第 ' + (i + 1) + ' 块解出 ' + out.length + ' 字节，表里写的是 ' + b.rawSize);
+    if (b.crc && crc32(out) !== b.crc) throw new Error('QUP 第 ' + (i + 1) + ' 块校验不符，包可能坏了');
+    cache.set(i, out);
+    if (cache.size > 8) cache.delete(cache.keys().next().value);
+    return out;
+  }
+
+  return {
+    kind: 'qup', label: 'QUP', entries, note: '',
+    rawTotal: blocks.reduce((s, b) => s + b.rawSize, 0),
+    packedTotal: blocks.reduce((s, b) => s + b.compSize, 0),
+    async read(ent) {
+      const out = new Uint8Array(ent.size);
+      let written = 0;
+      let i = ent.off;
+      let pos = ent.inBlock || 0;
+      while (written < ent.size) {
+        if (i >= blocks.length) throw new Error('QUP 读到块尾了，文件还是没读完，包可能坏了');
+        const raw = await blockData(i);
+        const take = Math.min(ent.size - written, raw.length - pos);
+        out.set(raw.subarray(pos, pos + take), written);
+        written += take;
+        i++; pos = 0;
+      }
+      if (ent.crc && crc32(out) !== ent.crc) throw new Error('QUP 文件校验不符，包可能坏了');
+      return out;
+    }
+  };
+}
+function nfE(n) { return n >= 1 && n <= 5000000; }
+
+/* ---------- 把一堆文件重新打成一个 ZIP（只存储，不压缩，用于“全部解压”） ---------- */
+function dosStamp(d) {
+  const dd = (d instanceof Date && !isNaN(d)) ? d : new Date();
+  const y = Math.min(2107, Math.max(1980, dd.getFullYear()));
+  return {
+    date: ((y - 1980) << 9) | ((dd.getMonth() + 1) << 5) | dd.getDate(),
+    time: (dd.getHours() << 11) | (dd.getMinutes() << 5) | (dd.getSeconds() >> 1)
+  };
+}
+
+function makeZip(items) {
+  const enc = new TextEncoder();
+  const parts = [];
+  const dir = [];
+  let off = 0;
+  for (const it of items) {
+    const nb = enc.encode(it.name.replace(/\\/g, '/'));
+    const crc = crc32(it.bytes);
+    const st = dosStamp(it.mtime);
+    const lh = new Uint8Array(30 + nb.length);
+    const v = new DataView(lh.buffer);
+    v.setUint32(0, 0x04034B50, true);
+    v.setUint16(4, 20, true);
+    v.setUint16(6, 0x0800, true);            // 文件名是 UTF-8
+    v.setUint16(8, 0, true);                 // 存储
+    v.setUint16(10, st.time, true);
+    v.setUint16(12, st.date, true);
+    v.setUint32(14, crc, true);
+    v.setUint32(18, it.bytes.length, true);
+    v.setUint32(22, it.bytes.length, true);
+    v.setUint16(26, nb.length, true);
+    v.setUint16(28, 0, true);
+    lh.set(nb, 30);
+    parts.push(lh, it.bytes);
+    dir.push({ nb, crc, size: it.bytes.length, off, st });
+    off += lh.length + it.bytes.length;
+  }
+
+  let cdLen = 0;
+  for (const d of dir) cdLen += 46 + d.nb.length;
+  const cd = new Uint8Array(cdLen);
+  const cv = new DataView(cd.buffer);
+  let q = 0;
+  for (const d of dir) {
+    cv.setUint32(q, 0x02014B50, true);
+    cv.setUint16(q + 4, 20, true);
+    cv.setUint16(q + 6, 20, true);
+    cv.setUint16(q + 8, 0x0800, true);
+    cv.setUint16(q + 10, 0, true);
+    cv.setUint16(q + 12, d.st.time, true);
+    cv.setUint16(q + 14, d.st.date, true);
+    cv.setUint32(q + 16, d.crc, true);
+    cv.setUint32(q + 20, d.size, true);
+    cv.setUint32(q + 24, d.size, true);
+    cv.setUint16(q + 28, d.nb.length, true);
+    cv.setUint16(q + 30, 0, true);
+    cv.setUint16(q + 32, 0, true);
+    cv.setUint16(q + 34, 0, true);
+    cv.setUint16(q + 36, 0, true);
+    cv.setUint32(q + 38, 0, true);
+    cv.setUint32(q + 42, d.off, true);
+    cd.set(d.nb, q + 46);
+    q += 46 + d.nb.length;
+  }
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054B50, true);
+  ev.setUint16(8, dir.length, true);
+  ev.setUint16(10, dir.length, true);
+  ev.setUint32(12, cdLen, true);
+  ev.setUint32(16, off, true);
+  return new Blob([...parts, cd, eocd], { type: 'application/zip' });
+}
+
+/* ---------- 对外统一入口 ---------- */
+var QCore = {
+  async open(file) {
+    const head = await asBytes(file.slice(0, 512));
+    const kind = sniff(head, file.size, file.name);
+    if (kind === 'zip') return openZip(file);
+    if (kind === 'qup') return openQup(file);
+    if (kind === 'gz') return openGz(file);
+    if (kind === 'tar') return openTar(file);
+    if (kind === '7z' || kind === 'rar' || kind === 'xz' || kind === 'bz2' || kind === 'zst')
+      throw new Error('这是 ' + NICE[kind] + ' 包。网页版只做 ZIP / QUP / TAR / GZ，' + NICE[kind] + ' 这几类算法太重，请用桌面版的 Quiddre Unzip');
+    throw new Error('认不出这个文件。可能是游戏资源包（.pak/.cpk/.psarc/.xp3）或别的冷门格式——这类用桌面版的 Quiddre Unzip 打开');
+  },
+  sniff, crc32, NICE, makeZip
+};
+if (typeof module !== 'undefined' && module.exports) module.exports = QCore;
+</script>
+
+<script>
+/* ============================================================
+   界面
+   ============================================================ */
+
+const $ = (id) => document.getElementById(id);
+const el = {};
+
+let A = null;            // 当前 archive
+let rows = [];           // 渲染用行
+let sel = new Set();     // 选中的文件 path
+let cur = null;          // 当前预览条目
+let filter = '';
+let collapsed = new Set();
+
+const SIZE = (n) => {
+  if (n == null) return '';
+  if (n < 1024) return n + ' B';
+  const u = ['KB', 'MB', 'GB', 'TB'];
+  let v = n, i = -1;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return (v >= 100 ? v.toFixed(0) : v.toFixed(1)) + ' ' + u[i];
+};
+
+function toast(msg, bad) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'toast on' + (bad ? ' bad' : '');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { t.className = 'toast'; }, bad ? 4200 : 2400);
+}
+function status(s) { $('st').textContent = s; }
+
+async function openFile(file) {
+  if (!file) return;
+  status('正在读目录…');
+  $('errNote').classList.remove('on');
+  try {
+    A = await QCore.open(file);
+    A.name = file.name;
+    cur = null; sel.clear(); collapsed.clear(); filter = ''; $('q').value = '';
+    $('empty').style.display = 'none';
+    $('work').classList.add('on');
+    $('btnClose').disabled = false;
+
+    $('mBadge').textContent = A.label;
+    $('mName').textContent = file.name;
+    const files = A.entries.filter(e => !e.isDir);
+    const total = A.rawTotal || files.reduce((s, e) => s + e.size, 0);
+    const packed = A.packedTotal || files.reduce((s, e) => s + (e.packed || 0), 0);
+    const ratio = packed > 0 && total > 0 ? Math.round(packed / total * 100) : null;
+    $('mSub').textContent = `${files.length} 个文件 · 解开 ${SIZE(total)}` +
+      (ratio != null ? ` · 压缩率 ${ratio}%` : '') +
+      (A.note ? ' · ' + A.note : '');
+
+    buildRows();
+    status('已打开 ' + file.name + '　共 ' + files.length + ' 个文件');
+    $('pvTitle').textContent = '预览';
+    $('pvBody').innerHTML = '<div class="pvempty">点左边的文件看内容<br><span style="color:#B4BAC4">图片和文本能直接看，其他给你下载</span></div>';
+    $('btnSaveOne').disabled = true;
+    $('btnZipAll').disabled = false;
+  } catch (e) {
+    const msg = (e && e.message) || '打不开这个文件';
+    status('打不开');
+    const box = $('errNote');
+    box.innerHTML = '<b>' + escapeHtml(file.name) + ' 打不开</b>' + escapeHtml(msg);
+    box.classList.add('on');
+    toast(msg, true);
+  }
+}
+
+/* 目录树：显式目录 + 文件父目录，按路径排序后逐行加缩进 */
+function buildRows() {
+  const dirs = new Set();
+  const all = [];
+  for (const e of A.entries) {
+    if (e.isDir) { dirs.add(e.path); continue; }
+    all.push(e);
+    let d = e.path.includes('/') ? e.path.slice(0, e.path.lastIndexOf('/')) : '';
+    while (d) { dirs.add(d); d = d.includes('/') ? d.slice(0, d.lastIndexOf('/')) : ''; }
+  }
+  rows = [];
+  for (const d of dirs) rows.push({ dir: true, path: d, depth: (d.match(/\//g) || []).length });
+  for (const e of all) {
+    const dir = e.path.includes('/') ? e.path.slice(0, e.path.lastIndexOf('/')) : '';
+    rows.push({ dir: false, path: e.path, ent: e, depth: dir ? (dir.match(/\//g) || []).length + 1 : 0 });
+  }
+  rows.sort((a, b) => a.path.localeCompare(b.path, 'zh-CN', { numeric: true }));
+  render();
+}
+
+function visible(r) {
+  const p = r.path || '';
+  // 折叠的目录连同子树一起隐藏
+  for (const c of collapsed) if (p === c || p.startsWith(c + '/')) return false;
+  if (!filter) return true;
+  return r.path.toLowerCase().includes(filter);
+}
+
+function render() {
+  const list = $('list');
+  list.innerHTML = '';
+  if (!A) { list.innerHTML = '<div class="hint">还没有打开压缩包。</div>'; return; }
+
+  rows.forEach((r) => {
+    if (!visible(r)) return;
+    const row = document.createElement('div');
+    row.className = 'row' + (r.dir ? ' dir' : '') + (!r.dir && sel.has(r.path) ? ' sel' : '');
+    row.style.paddingLeft = (10 + r.depth * 14) + 'px';
+
+    if (r.dir) {
+      const open = !collapsed.has(r.path);
+      row.innerHTML = `<span class="caret">${open ? '▾' : '▸'}</span>
+        <span class="ico" style="background:var(--accent-soft);color:var(--accent)">▣</span>
+        <span class="nm">${escapeHtml(r.path.slice(r.path.lastIndexOf('/') + 1))}</span>`;
+      row.onclick = () => {
+        if (collapsed.has(r.path)) collapsed.delete(r.path); else collapsed.add(r.path);
+        render();
+      };
+    } else {
+      const e = r.ent;
+      row.innerHTML = `<span class="caret"></span>
+        <span class="ico">${iconText(e.path)}</span>
+        <span class="nm">${escapeHtml(e.path.slice(e.path.lastIndexOf('/') + 1))}</span>
+        ${e.encrypted ? '<span class="enc">加密</span>' : ''}
+        <span class="sz">${SIZE(e.size)}</span>`;
+      row.onclick = (ev) => {
+        if (ev.ctrlKey || ev.metaKey || ev.shiftKey) {
+          if (sel.has(e.path)) sel.delete(e.path); else sel.add(e.path);
+          render(); updateSel();
+          return;
+        }
+        preview(e);
+      };
+    }
+    list.appendChild(row);
+  });
+
+  if (!rows.some(visible)) list.innerHTML = '<div class="hint">没有匹配的文件。</div>';
+  updateSel();
+}
+
+function iconText(p) {
+  const ext = (p.match(/\.([^.]+)$/) || [, ''])[1].toLowerCase();
+  const map = { png: 'PNG', jpg: 'JPG', jpeg: 'JPG', gif: 'GIF', webp: 'WEB', bmp: 'BMP', svg: 'SVG', txt: 'TX', md: 'MD', json: '{}', xml: 'XM', html: 'HT', cs: 'CS', js: 'JS', csv: 'CV', pdf: 'PDF', mp3: 'MP3', mp4: 'MP4', exe: 'EXE', dll: 'DLL' };
+  return map[ext] || '·';
+}
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+function updateSel() {
+  $('btnExportSel').disabled = sel.size === 0;
+  $('btnExportSel').textContent = sel.size ? `导出选中（${sel.size}）` : '导出选中';
+}
+
+/* ---------- 预览 ---------- */
+const IMG = /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico)$/i;
+const TXT = /\.(txt|md|markdown|json|xml|html?|css|js|ts|cs|java|py|go|rs|c|cpp|h|hpp|ini|cfg|conf|log|yml|yaml|toml|sh|bat|ps1|csv|tsv|srt|lua|sql)$/i;
+const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', svg: 'image/svg+xml', avif: 'image/avif', ico: 'image/x-icon' };
+
+async function preview(e) {
+  cur = e;
+  $('pvTitle').textContent = e.path;
+  $('btnSaveOne').disabled = false;
+  const body = $('pvBody');
+  body.innerHTML = '<div class="pvnote">正在解…</div>';
+
+  if (e.isDir) { body.innerHTML = '<div class="pvempty">这是文件夹</div>'; return; }
+  if (e.size > 64 * 1024 * 1024) {
+    body.innerHTML = '<div class="pvempty">这个文件 ' + SIZE(e.size) + '，太大就不预览了<br>直接点“下载这个”</div>';
+    return;
+  }
+
+  try {
+    const bytes = await A.read(e);
+    const ext = (e.path.match(/\.([^.]+)$/) || [, ''])[1].toLowerCase();
+
+    if (IMG.test(e.path)) {
+      const url = URL.createObjectURL(new Blob([bytes], { type: MIME[ext] || 'application/octet-stream' }));
+      body.innerHTML = '';
+      const img = new Image();
+      img.className = 'pvimg';
+      img.onload = () => { URL.revokeObjectURL(url); };
+      img.onerror = () => { URL.revokeObjectURL(url); body.innerHTML = '<div class="pvnote">这张图打不开，可能数据坏了</div>'; };
+      img.src = url;
+      body.appendChild(img);
+      const info = document.createElement('div');
+      info.className = 'pvnote';
+      info.textContent = `${e.size} 字节${e.mtime ? ' · ' + e.mtime.toLocaleString() : ''}`;
+      body.appendChild(info);
+      return;
+    }
+
+    if (TXT.test(e.path) || e.path.toLowerCase().endsWith('.nfo')) {
+      let text;
+      try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+      catch { try { text = new TextDecoder('gbk').decode(bytes); } catch { text = new TextDecoder('utf-8').decode(bytes); } }
+      const cap = text.length > 400000 ? text.slice(0, 400000) : text;
+      body.innerHTML = '';
+      const pre = document.createElement('pre');
+      pre.className = 'pvtext';
+      pre.textContent = cap;
+      body.appendChild(pre);
+      if (text.length > cap.length) {
+        const n = document.createElement('div');
+        n.className = 'pvnote';
+        n.textContent = `只显示前 ${cap.length} 个字符，完整的点“下载这个”`;
+        body.appendChild(n);
+      }
+      return;
+    }
+
+    // 其余：给一段十六进制，至少能看出是什么
+    const head = bytes.subarray(0, 256);
+    const hex = Array.from(head).map((b, i) => (i % 16 === 0 && i ? '\n' : (i ? ' ' : '')) + b.toString(16).padStart(2, '0')).join('');
+    const asc = Array.from(head.subarray(0, 32)).map(b => (b >= 32 && b < 127) ? String.fromCharCode(b) : '.').join('');
+    body.innerHTML = '';
+    const note = document.createElement('div');
+    note.className = 'pvnote';
+    note.textContent = `这种文件不预览，下面只有开头 256 字节。要内容就点“下载这个”。`;
+    const box = document.createElement('div');
+    box.className = 'hex';
+    box.textContent = hex + '\n\n可读：' + asc;
+    body.appendChild(note); body.appendChild(box);
+  } catch (err) {
+    body.innerHTML = '<div class="pvempty">' + escapeHtml(err.message || '解不出来') + '</div>';
+  }
+}
+
+/* ---------- 导出 ---------- */
+function saveBytes(name, bytes) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
+  a.download = name.slice(name.lastIndexOf('/') + 1) || 'file';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+
+async function exportOne(e) {
+  try {
+    const bytes = await A.read(e);
+    saveBytes(e.path, bytes);
+    status('已导出 ' + (e.path.slice(e.path.lastIndexOf('/') + 1)));
+  } catch (err) { toast(err.message || '导出失败', true); }
+}
+
+async function exportSel() {
+  const list = A.entries.filter(e => !e.isDir && sel.has(e.path));
+  if (!list.length) return;
+  $('btnExportSel').disabled = true;
+  let ok = 0;
+  for (let i = 0; i < list.length; i++) {
+    try {
+      const bytes = await A.read(list[i]);
+      saveBytes(list[i].path, bytes);
+      ok++;
+      status(`导出中 ${i + 1}/${list.length}：${list[i].path.slice(list[i].path.lastIndexOf('/') + 1)}`);
+      await new Promise(r => setTimeout(r, 350));
+    } catch (err) { toast('有一个没导出：' + list[i].path, true); }
+  }
+  status(`导出完成：${ok}/${list.length}`);
+  updateSel();
+}
+
+/* ---------- 交互绑定 ---------- */
+$('btnOpen').onclick = () => $('file').click();
+$('btnPick').onclick = (e) => { e.stopPropagation(); $('file').click(); };
+$('file').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; openFile(f); };
+$('btnClose').onclick = () => {
+  A = null; rows = []; sel.clear(); cur = null;
+  $('work').classList.remove('on');
+  $('empty').style.display = 'grid';
+  $('btnClose').disabled = true;
+  $('btnZipAll').disabled = true;
+  $('mName').textContent = '—'; $('mSub').textContent = '—'; $('mBadge').textContent = 'ZIP';
+  status('就绪 · 拖入压缩包，或点“打开压缩包”');
+};
+$('q').oninput = (e) => { filter = e.target.value.trim().toLowerCase(); render(); };
+$('btnAll').onclick = () => {
+  if (!A) return;
+  const vis = A.entries.filter(e => !e.isDir && visible({ path: e.path, dir: false }));
+  const allIn = vis.every(e => sel.has(e.path));
+  vis.forEach(e => allIn ? sel.delete(e.path) : sel.add(e.path));
+  render();
+};
+$('btnExportSel').onclick = exportSel;
+$('btnZipAll').onclick = zipAll;
+async function zipAll() {
+  if (!A) return;
+  const files = A.entries.filter(e => !e.isDir);
+  const total = files.reduce((s, e) => s + e.size, 0);
+  if (total > 400 * 1024 * 1024) {
+    toast('解开后 ' + SIZE(total) + '，浏览器里打包放不下，请用桌面版', true);
+    return;
+  }
+  $('btnZipAll').disabled = true; $('btnExportSel').disabled = true;
+  try {
+    const items = [];
+    for (let i = 0; i < files.length; i++) {
+      status(`解压中 ${i + 1}/${files.length}：${files[i].path.slice(files[i].path.lastIndexOf('/') + 1)}`);
+      const bytes = await A.read(files[i]);
+      items.push({ name: files[i].path, bytes, mtime: files[i].mtime });
+      if (i % 20 === 19) await new Promise(r => setTimeout(r, 0));
+    }
+    status('打包中…');
+    const blob = QCore.makeZip(items);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (A.name || 'archive').replace(/\.[^.]+$/, '') + '-解开的.zip';
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000);
+    status(`全部解压完成：${files.length} 个文件，${SIZE(total)}，已交给浏览器下载`);
+  } catch (err) {
+    toast(err.message || '解不开', true);
+    status('解压失败');
+  } finally {
+    updateSel();
+    $('btnZipAll').disabled = false;
+  }
+}
+
+$('btnSaveOne').onclick = () => cur && exportOne(cur);
+
+// 拖放
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(t => window.addEventListener(t, (e) => {
+  if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
+  e.preventDefault(); drop.classList.add('hot');
+}));
+['dragleave', 'drop'].forEach(t => window.addEventListener(t, (e) => {
+  if (t === 'dragleave' && e.relatedTarget) return;
+  drop.classList.remove('hot');
+}));
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) openFile(f);
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.key.toLowerCase() === 'o') { e.preventDefault(); $('file').click(); }
+});
+
+// 支持从命令行/测试挂载：window.__openFile
+window.__openFile = openFile;
+</script>
 </body>
 </html>
