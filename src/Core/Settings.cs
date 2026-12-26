@@ -12,10 +12,11 @@ namespace Quiddre.Core;
 public static class Settings
 {
     private static readonly object Gate = new();
-    private static Dictionary<string, string> _map = Load();
 
     public static string FilePath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Quiddre", "unzip.json");
+
+    private static Dictionary<string, string> _map = Load();
 
     /// <summary>用户手工指定的 oo2core dll 路径；没指定过就是 null。</summary>
     public static string? OodleDll
@@ -30,6 +31,24 @@ public static class Settings
             {
                 if (string.IsNullOrWhiteSpace(value)) _map.Remove("oodle");
                 else _map["oodle"] = value!.Trim();
+                SaveLocked();
+            }
+        }
+    }
+
+    /// <summary>外观：light / dark / auto；没设过就是 auto（跟随系统）。</summary>
+    public static string Theme
+    {
+        get
+        {
+            lock (Gate) return _map.TryGetValue("theme", out var v) ? v : "auto";
+        }
+        set
+        {
+            lock (Gate)
+            {
+                if (string.IsNullOrWhiteSpace(value)) _map.Remove("theme");
+                else _map["theme"] = value!.Trim().ToLowerInvariant();
                 SaveLocked();
             }
         }
