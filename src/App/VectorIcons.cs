@@ -618,6 +618,66 @@ public static class VectorIcons
                 g.DrawLine(pen, 17f * u, 7f * u, 7f * u, 17f * u);
                 break;
 
+            case "search":
+                g.DrawEllipse(pen, 3.8f * u, 3.8f * u, 12.4f * u, 12.4f * u);
+                g.DrawLine(pen, 15.2f * u, 15.2f * u, 20.4f * u, 20.4f * u);
+                break;
+
+            case "copy":
+                g.DrawPath(pen, P((4.4f, 8.2f), (4.4f, 2.8f), (12.6f, 2.8f), (16.4f, 6.6f), (16.4f, 8.2f)));
+                g.DrawPath(pen, P((7.6f, 6.6f), (7.6f, 21.2f), (19.6f, 21.2f), (19.6f, 6.6f), (7.6f, 6.6f)));
+                break;
+
+            case "sun":
+                g.DrawEllipse(pen, 7.4f * u, 7.4f * u, 9.2f * u, 9.2f * u);
+                for (int i = 0; i < 8; i++)
+                {
+                    double a = i * Math.PI / 4;
+                    float x1 = 12 + (float)Math.Cos(a) * 8.2f, y1 = 12 + (float)Math.Sin(a) * 8.2f;
+                    float x2 = 12 + (float)Math.Cos(a) * 9.8f, y2 = 12 + (float)Math.Sin(a) * 9.8f;
+                    g.DrawLine(pen, x1 * u, y1 * u, x2 * u, y2 * u);
+                }
+                break;
+
+            case "moon":
+                g.DrawArc(pen, 4.2f * u, 2.6f * u, 15.6f * u, 17f * u, 300f, 250f);
+                break;
+
+            case "more":
+                g.FillEllipse(brush, 5.2f * u, 11f * u, 2.2f * u, 2.2f * u);
+                g.FillEllipse(brush, 10.9f * u, 11f * u, 2.2f * u, 2.2f * u);
+                g.FillEllipse(brush, 16.6f * u, 11f * u, 2.2f * u, 2.2f * u);
+                break;
+
+            case "list":
+                g.DrawLine(pen, 8.4f * u, 6.4f * u, 20f * u, 6.4f * u);
+                g.DrawLine(pen, 8.4f * u, 12f * u, 20f * u, 12f * u);
+                g.DrawLine(pen, 8.4f * u, 17.6f * u, 20f * u, 17.6f * u);
+                g.FillRectangle(brush, 4f * u, 5.6f * u, 2f * u, 1.8f * u);
+                g.FillRectangle(brush, 4f * u, 11.2f * u, 2f * u, 1.8f * u);
+                g.FillRectangle(brush, 4f * u, 16.8f * u, 2f * u, 1.8f * u);
+                break;
+
+            case "grid":
+                g.DrawRectangle(pen, 4f * u, 4f * u, 7f * u, 7f * u);
+                g.DrawRectangle(pen, 13f * u, 4f * u, 7f * u, 7f * u);
+                g.DrawRectangle(pen, 4f * u, 13f * u, 7f * u, 7f * u);
+                g.DrawRectangle(pen, 13f * u, 13f * u, 7f * u, 7f * u);
+                break;
+
+            case "eye":
+                g.DrawPath(pen, P((2.6f, 12f), (7f, 7.4f), (12f, 6f), (17f, 7.4f), (21.4f, 12f), (17f, 16.6f), (12f, 18f), (7f, 16.6f), (2.6f, 12f)));
+                g.DrawEllipse(pen, 9f * u, 9f * u, 6f * u, 6f * u);
+                break;
+
+            case "chevronDown":
+                g.DrawPath(pen, P((6.8f, 9.2f), (12f, 14.6f), (17.2f, 9.2f)));
+                break;
+
+            case "chevronRight":
+                g.DrawPath(pen, P((9.2f, 6.8f), (14.6f, 12f), (9.2f, 17.2f)));
+                break;
+
             default:
                 g.DrawRectangle(pen, 5f * u, 5f * u, 14f * u, 14f * u);
                 break;
