@@ -2,57 +2,77 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows.Forms;
 using Quiddre.Core;
 using Quiddre.Core.Formats;
+using Microsoft.Win32;
 
 namespace Quiddre.App;
 
 public sealed class MainForm : Form
 {
+    // ===== 命令条 =====
     private readonly Panel _bar = new();
-    private readonly Panel _stage = new();
-    private EmptyPanel _empty = null!;
-    private Panel _listWrap = new();
-    private TableLayoutPanel _grid = null!;
-    private readonly Panel _info = new();
-    private readonly Label _badge = new();
-    private readonly Label _fname = new();
-    private readonly Label _meta = new();
-    private readonly Label _count = new();
-    private readonly ArchiveList _list = new();
-    private StatusPanel _status = null!;
+    private FlatButton _btnOpen = null!, _btnNew = null!, _btnAll = null!, _btnSel = null!;
+    private FlatButton _btnTheme = null!, _btnMore = null!;
+    private Field _search = null!;
 
-    private FlatButton _btnOpen, _btnAll, _btnSel, _btnNew, _btnApk, _btnIcons, _btnAbout;
+    // ===== 身份区 =====
+    private HeroPanel _hero = null!;
+
+    // ===== 画布 =====
+    private readonly Panel _canvas = new();
+    private readonly Card _treeCard = new();
+    private readonly Card _listCard = new();
+    private readonly Card _prevCard = new();
+    private DirTree _tree = null!;
+    private ArchiveList _list = null!;
+    private PreviewPanel _prev = null!;
+    private EmptyPanel _empty = null!;
+    private CrumbBar _crumb = null!;
+    private Panel _listHost = new();
+    private StatusPanel _foot = null!;
 
     private IArchiveSource? _source;
     private string? _currentPath;
+    private string _scope = "";
+    private string _filter = "";
     private CancellationTokenSource? _cts;
     private ExtractReport? _lastReport;
+    private CancellationTokenSource? _previewCts;
 
     private long _lastDone;
     private long _lastTick;
     private double _speed;
-    private string _badgeText = "";
+
+    private readonly HashSet<string> _collapsed = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, int> _dirCounts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<string> _allDirs = new();
 
     public MainForm() : this(Array.Empty<string>()) { }
 
     public MainForm(string[] args)
     {
         Text = "Quiddre Unzip";
-        Width = 1040;
-        Height = 700;
-        MinimumSize = new Size(860, 580);
+        Width = 1180;
+        Height = 790;
+        MinimumSize = new Size(900, 620);
         StartPosition = FormStartPosition.CenterScreen;
-        BackColor = Color.White;
         Font = Ui.F(9.5f);
         AllowDrop = true;
         KeyPreview = true;
+        DoubleBuffered = true;
+
+        Ui.SetDark(ResolveDark());
 
         BuildBar();
-        BuildStage();
-        BuildStatus();
+        BuildHero();
+        BuildCanvas();
+        BuildFoot();
         Compose();
+        ApplyTheme();
 
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
@@ -63,115 +83,216 @@ public sealed class MainForm : Form
         {
             if (e.Control && e.KeyCode == Keys.O) Open_Click(null, EventArgs.Empty);
             else if (e.Control && e.KeyCode == Keys.N) CreateNew();
+            else if (e.Control && e.KeyCode == Keys.F) { _search.Box.Focus(); _search.Box.SelectAll(); }
+            else if (e.KeyCode == Keys.Escape && _search.Box.Focused)
+            {
+                _search.Box.Text = "";
+                _list.Focus();
+            }
         };
+
+        Resize += (_, _) => LayoutCanvas();
+
+        ReadSelectArg(args);
 
         Shown += (_, _) =>
         {
-            if (args.Length > 0 && File.Exists(args[0])) OpenArchive(args[0]);
+            ApplyNativeTheme();
+            LayoutCanvas();
+            if (args.Length > 0 && File.Exists(args[0]))
+            {
+                OpenArchive(args[0]);
+                if (_autoSelect.Length > 0) BeginInvoke(ApplyAutoSelect);
+            }
         };
     }
 
-    /// <summary>三行根布局：工具栏 / 内容 / 状态栏，避免 Dock 叠放顺序问题。</summary>
+    private string _autoSelect = "";
+
+    // 截图/自动化用：--select <包内路径> 直接定位到某个条目
+    private void ReadSelectArg(string[] args)
+    {
+        for (int i = 0; i < args.Length - 1; i++)
+            if (string.Equals(args[i], "--select", StringComparison.OrdinalIgnoreCase))
+                _autoSelect = args[i + 1];
+    }
+
+    private void ApplyAutoSelect()
+    {
+        if (_source == null || _autoSelect.Length == 0) return;
+        var item = _source.Items.FirstOrDefault(i =>
+            !i.IsDirectory && string.Equals(i.Path, _autoSelect, StringComparison.OrdinalIgnoreCase));
+        if (item == null) return;
+        _scope = ParentOf(item.Path);
+        _tree.SetScope(_scope);
+        Populate();
+        foreach (ListViewItem li in _list.Items)
+        {
+            if (li.Tag is Row r && r.Item != null &&
+                string.Equals(r.Item.Path, item.Path, StringComparison.OrdinalIgnoreCase))
+            {
+                li.Selected = true;
+                _list.Focus();
+                break;
+            }
+        }
+    }
+
+    private static bool ResolveDark()
+    {
+        string theme = Settings.Theme;
+        if (theme == "dark") return true;
+        if (theme == "light") return false;
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return key?.GetValue("AppsUseLightTheme") is int v && v == 0;
+        }
+        catch { return false; }
+    }
+
+    // ===== 组装 =====
     private void Compose()
     {
-        var root = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 3,
-            BackColor = Color.White,
-            Margin = new Padding(0),
-            Padding = new Padding(0)
-        };
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 58f));
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 34f));
-
-        _bar.Dock = DockStyle.Fill;
-        _stage.Dock = DockStyle.Fill;
-        _status.Dock = DockStyle.Fill;
-        root.Controls.Add(_bar, 0, 0);
-        root.Controls.Add(_stage, 0, 1);
-        root.Controls.Add(_status, 0, 2);
-        Controls.Add(root);
+        BackColor = Ui.P.Bg;
+        Controls.Add(_canvas);
+        Controls.Add(_hero);
+        Controls.Add(_bar);
+        Controls.Add(_foot);
     }
 
-    // ===== 顶栏 =====
+    // ===== 命令条 =====
     private void BuildBar()
     {
         _bar.Dock = DockStyle.Top;
-        _bar.Height = 58;
-        _bar.BackColor = Color.White;
-        _bar.Paint += (_, e) =>
-        {
-            using var pen = new Pen(Ui.Line2);
-            e.Graphics.DrawLine(pen, 0, _bar.Height - 1, _bar.Width, _bar.Height - 1);
-        };
-
-        var flow = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Left,
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            WrapContents = false,
-            BackColor = Color.White,
-            Padding = new Padding(12, 12, 0, 0)
-        };
+        _bar.Height = 62;
+        _bar.BackColor = Ui.P.Bg;
 
         _btnOpen = new FlatButton("打开压缩包", "open", FlatButton.Kind.Primary);
-        _btnAll = new FlatButton("解压全部", "extractAll");
-        _btnSel = new FlatButton("解压选中", "extractSel");
-        _btnNew = new FlatButton("新建压缩包", "create", FlatButton.Kind.Soft);
-        _btnApk = new FlatButton("APK 信息", "apk");
-        _btnIcons = new FlatButton("关联图标");
+        _btnNew = new FlatButton("新建", "create", FlatButton.Kind.Glass);
+        _btnAll = new FlatButton("解压全部", "extractAll", FlatButton.Kind.Glass);
+        _btnSel = new FlatButton("解压选中", "extractSel", FlatButton.Kind.Glass);
+        _btnTheme = new FlatButton("", "moon", FlatButton.Kind.Ghost, 40);
+        _btnMore = new FlatButton("", "more", FlatButton.Kind.Ghost, 40);
 
         _btnOpen.Click += Open_Click;
+        _btnNew.Click += (_, _) => CreateNew();
         _btnAll.Click += (_, _) => Extract(false);
         _btnSel.Click += (_, _) => Extract(true);
-        _btnNew.Click += (_, _) => CreateNew();
-        _btnApk.Click += (_, _) => ShowApk();
-        _btnIcons.Click += (_, _) => ApplyFileIcons();
+        _btnTheme.Click += (_, _) => ToggleTheme();
+        _btnMore.Click += (_, _) => ShowMoreMenu();
 
-        foreach (var b in new[] { _btnOpen, _btnAll, _btnSel })
+        _search = new Field(false, true) { Width = 236 };
+        _search.Box.ForeColor = Ui.Ink;
+        _search.Box.PlaceholderText = "筛选条目、路径";
+        _search.Box.Text = "";
+        _search.Box.TextChanged += (_, _) =>
         {
-            b.Margin = new Padding(0, 0, 4, 0);
-            flow.Controls.Add(b);
-        }
-        flow.Controls.Add(new Panel { Width = 9, Height = 34, BackColor = Color.White, Margin = new Padding(0) });
-        _btnNew.Margin = new Padding(0, 0, 4, 0);
-        flow.Controls.Add(_btnNew);
-        _btnApk.Margin = new Padding(0, 0, 4, 0);
-        flow.Controls.Add(_btnApk);
-        _btnIcons.Margin = new Padding(0, 0, 4, 0);
-        flow.Controls.Add(_btnIcons);
+            _filter = _search.Box.Text.Trim();
+            Populate();
+        };
 
-        _btnAbout = new FlatButton("关于", "about");
-        _btnAbout.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        _btnAbout.Left = _bar.Width - _btnAbout.Width - 12;
-        _btnAbout.Top = 12;
-        _btnAbout.Click += (_, _) => ShowAbout();
-        _bar.Resize += (_, _) => _btnAbout.Left = _bar.Width - _btnAbout.Width - 12;
+        foreach (var c in new Control[] { _btnOpen, _btnNew, _btnAll, _btnSel, _search, _btnTheme, _btnMore })
+            _bar.Controls.Add(c);
 
-        _bar.Controls.Add(flow);
-        _bar.Controls.Add(_btnAbout);
+        _bar.Resize += (_, _) => LayoutBar();
+        LayoutBar();
         SetButtons(false);
+    }
+
+    private void LayoutBar()
+    {
+        int x = 16, cy = (_bar.Height - 36) / 2;
+        _btnOpen.SetBounds(x, cy, _btnOpen.Width, 36); x += _btnOpen.Width + 8;
+        _btnNew.SetBounds(x, cy, _btnNew.Width, 34); x += _btnNew.Width + 14;
+        _btnAll.SetBounds(x, cy, _btnAll.Width, 34); x += _btnAll.Width + 6;
+        _btnSel.SetBounds(x, cy, _btnSel.Width, 34);
+
+        int right = _bar.Width - 12;
+        _btnMore.SetBounds(right - 40, (_bar.Height - 36) / 2, 40, 36); right -= 44;
+        _btnTheme.SetBounds(right - 40, (_bar.Height - 36) / 2, 40, 36); right -= 52;
+        int sw = Math.Min(240, Math.Max(150, _bar.Width - x - 320));
+        _search.SetBounds(right - sw, (_bar.Height - 36) / 2, sw, 36);
+    }
+
+    private void ToggleTheme()
+    {
+        Ui.SetDark(!Ui.IsDark);
+        Settings.Theme = Ui.IsDark ? "dark" : "light";
+        ApplyTheme();
+    }
+
+    private void ShowMoreMenu()
+    {
+        var menu = new ContextMenuStrip { Font = Ui.F(9.5f) };
+        menu.Items.Add("APK 信息", null, (_, _) => ShowApk());
+        menu.Items.Add("关联压缩包图标", null, (_, _) => ApplyFileIcons());
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("网页版（浏览器打开）", null, (_, _) =>
+            Process.Start(new ProcessStartInfo("https://lzm-python.github.io/quiddre-unzip/") { UseShellExecute = true }));
+        menu.Items.Add("关于", null, (_, _) => ShowAbout());
+        menu.Show(_btnMore, new Point(0, _btnMore.Height + 4));
+    }
+
+    private void ApplyTheme()
+    {
+        BackColor = Ui.P.Bg;
+        _bar.BackColor = Ui.P.Bg;
+        _hero.BackColor = Ui.P.Bg;
+        _canvas.BackColor = Ui.P.Bg;
+        _foot.BackColor = Ui.P.Foot;
+        _search.BackColor = Ui.P.Card;
+        _search.Repaint();
+        _list.BackColor = Ui.P.Card;
+        _list.ForeColor = Ui.P.Ink2;
+        _btnTheme.Icon = Ui.IsDark ? "sun" : "moon";
+        _empty?.ThemeChanged();
+        ApplyNativeTheme();
+        Invalidate(true);
+        foreach (Control c in Controls) c.Invalidate(true);
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
+    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+    private static extern int SetWindowTheme(IntPtr hwnd, string? sub, string? id);
+
+    private void ApplyNativeTheme()
+    {
+        try
+        {
+            int on = Ui.IsDark ? 1 : 0;
+            DwmSetWindowAttribute(Handle, 20, ref on, sizeof(int));
+            if (_list.IsHandleCreated)
+                SetWindowTheme(_list.Handle, Ui.IsDark ? "DarkMode_Explorer" : "Explorer", null);
+        }
+        catch { }
     }
 
     private void SetButtons(bool hasArchive)
     {
         _btnAll.Enabled = hasArchive;
         _btnSel.Enabled = hasArchive;
-        _btnApk.Enabled = hasArchive;
     }
 
-    // ===== 内容区 =====
-    private void BuildStage()
+    // ===== 身份区 =====
+    private void BuildHero()
     {
-        _stage.Dock = DockStyle.Fill;
-        _stage.BackColor = Color.White;
+        _hero = new HeroPanel { Dock = DockStyle.Top, Height = 82 };
+        _hero.CopyClick += (_, _) => CopyListing();
+        _hero.Controls.Add(_hero.Copy);
+        _hero.Visible = false;
+    }
 
-        _empty = new EmptyPanel { Dock = DockStyle.Fill };
+    // ===== 画布 =====
+    private void BuildCanvas()
+    {
+        _canvas.Dock = DockStyle.Fill;
+        _canvas.BackColor = Ui.P.Bg;
+        _canvas.Resize += (_, _) => LayoutCanvas();
+
+        _empty = new EmptyPanel { Visible = true };
         _empty.OpenClick += (_, _) => Open_Click(null, EventArgs.Empty);
         _empty.CreateClick += (_, _) => CreateNew();
         _empty.AllowDrop = true;
@@ -179,83 +300,19 @@ public sealed class MainForm : Form
         _empty.DragLeave += (_, _) => _empty.Hot = false;
         _empty.DragDrop += (_, e) => { _empty.Hot = false; OnDropped(e.Data); };
 
-        _listWrap.Dock = DockStyle.Fill;
-        _listWrap.Visible = false;
-        _listWrap.BackColor = Color.White;
+        _tree = new DirTree();
+        _tree.Dock = DockStyle.Fill;
+        _tree.ScopeChanged += (_, _) => { _scope = _tree.Scope; Populate(); };
+        _treeCard.Padding = new Padding(4, 4, 4, 6);
+        _treeCard.Controls.Add(_tree);
 
-        var grid = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 2,
-            BackColor = Color.White,
-            Margin = new Padding(0),
-            Padding = new Padding(0)
-        };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-        grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 54f));
-        grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-        _listWrap.Controls.Add(grid);
-        _grid = grid;
+        _crumb = new CrumbBar();
+        _crumb.UpClick += (_, _) => GoUp();
 
-        BuildInfo();
-        BuildList();
-
-        _stage.Controls.Add(_listWrap);
-        _stage.Controls.Add(_empty);
-    }
-
-    private void BuildInfo()
-    {
-        _info.Dock = DockStyle.Fill;
-        _info.Height = 54;
-        _info.BackColor = Ui.Soft;
-        _info.Paint += (_, e) =>
-        {
-            using var pen = new Pen(Ui.Line);
-            e.Graphics.DrawLine(pen, 0, _info.Height - 1, _info.Width, _info.Height - 1);
-        };
-
-        _badge.AutoSize = false;
-        _badge.Size = new Size(48, 20);
-        _badge.Location = new Point(16, 17);
-        _badge.TextAlign = ContentAlignment.MiddleCenter;
-        _badge.Font = Ui.F(8f, FontStyle.Bold);
-        _badge.ForeColor = Ui.Accent;
-        _badge.BackColor = Color.Transparent;
-        _badge.Paint += (_, e) =>
-        {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            Ui.FillRound(e.Graphics, new Rectangle(0, 0, _badge.Width - 1, _badge.Height - 1), 5, Ui.AccentSoft);
-            Ui.StrokeRound(e.Graphics, new Rectangle(0, 0, _badge.Width - 1, _badge.Height - 1), 5, Ui.AccentLine);
-            TextRenderer.DrawText(e.Graphics, _badgeText, _badge.Font, _badge.ClientRectangle, Ui.Accent,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-        };
-
-        _fname.AutoSize = true;
-        _fname.Font = Ui.F(10f, FontStyle.Bold);
-        _fname.ForeColor = Ui.Ink;
-        _fname.Location = new Point(74, 8);
-
-        _meta.AutoSize = true;
-        _meta.Font = Ui.F(8.5f);
-        _meta.ForeColor = Ui.Ink3;
-        _meta.Location = new Point(75, 29);
-
-        _count.AutoSize = false;
-        _count.Width = 160;
-        _count.Height = 20;
-        _count.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        _count.TextAlign = ContentAlignment.MiddleRight;
-        _count.Font = Ui.F(8.5f);
-        _count.ForeColor = Ui.Ink3;
-        _count.Location = new Point(_info.Width - 176, 17);
-
-        _info.Controls.AddRange(new Control[] { _badge, _fname, _meta, _count });
-    }
-
-    private void BuildList()
-    {
+        _listHost.Dock = DockStyle.Fill;
+        _listHost.BackColor = Ui.P.Card;
+        _listHost.Padding = new Padding(10, 0, 10, 10);
+        _list = new ArchiveList();
         _list.Dock = DockStyle.Fill;
         _list.View = View.Details;
         _list.FullRowSelect = true;
@@ -264,41 +321,98 @@ public sealed class MainForm : Form
         _list.OwnerDraw = true;
         _list.HeaderStyle = ColumnHeaderStyle.Nonclickable;
         _list.MultiSelect = true;
-        _list.BackColor = Color.White;
-
-        _list.Columns.Add("名称", 560);
+        _list.BackColor = Ui.P.Card;
+        _list.Columns.Add("名称", 520);
         _list.Columns.Add("大小", 110, HorizontalAlignment.Right);
         _list.Columns.Add("修改时间", 150, HorizontalAlignment.Left);
-        _list.Columns.Add("状态", 62, HorizontalAlignment.Left);
-
-        // 用小图标列表把行高压到 30
-        var spacer = new ImageList { ImageSize = new Size(1, 30) };
-        _list.SmallImageList = spacer;
-
+        _list.Columns.Add("状态", 70, HorizontalAlignment.Left);
+        _list.SmallImageList = new ImageList { ImageSize = new Size(1, 32) };
         _list.Resize += (_, _) => LayoutColumns();
         _list.DoubleClick += (_, _) => OpenSelectedEntry();
         _list.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { OpenSelectedEntry(); e.Handled = true; } };
+        _list.SelectedIndexChanged += (_, _) => UpdatePreview();
+        _listHost.Controls.Add(_list);
+        _listCard.Padding = new Padding(4, 4, 4, 6);
+        _listCard.Controls.Add(_listHost);
+        _listCard.Controls.Add(_crumb);
 
-        _list.Dock = DockStyle.Fill;
-        _grid.Controls.Add(_list, 0, 1);
-        _grid.Controls.Add(_info, 0, 0);
+        _prev = new PreviewPanel();
+        _prev.ExtractClick += (_, item) => ExtractOne(item);
+        _prev.OpenClick += (_, item) => OpenExternally(item);
+        _prevCard.Padding = new Padding(4, 4, 4, 6);
+        _prevCard.Controls.Add(_prev);
+
+        _canvas.Controls.Add(_treeCard);
+        _canvas.Controls.Add(_listCard);
+        _canvas.Controls.Add(_prevCard);
+        _canvas.Controls.Add(_empty);
+        LayoutCanvas();
+    }
+
+    private void LayoutCanvas()
+    {
+        if (_canvas.Width <= 0) return;
+        int pad = 14, gap = 12;
+        var area = new Rectangle(pad, 4, Math.Max(10, _canvas.Width - pad * 2), Math.Max(10, _canvas.Height - pad - 6));
+
+        bool has = _source != null;
+        bool showTree = has && area.Width >= 980;
+        bool showPrev = has && area.Width >= 1120;
+
+        int treeW = showTree ? 226 : 0;
+        int prevW = showPrev ? 320 : 0;
+
+        _empty.Visible = !has;
+        _empty.SetBounds(area.X, area.Y, area.Width, area.Height);
+
+        int x = area.X;
+        if (showTree)
+        {
+            _treeCard.Visible = true;
+            _treeCard.SetBounds(x, area.Y, treeW, area.Height);
+            x += treeW + gap;
+        }
+        else _treeCard.Visible = false;
+
+        int right = area.Right - (showPrev ? prevW + gap : 0);
+        _listCard.Visible = has;
+        _listCard.SetBounds(x, area.Y, Math.Max(200, right - x), area.Height);
+
+        if (showPrev)
+        {
+            _prevCard.Visible = true;
+            _prevCard.SetBounds(area.Right - prevW, area.Y, prevW, area.Height);
+        }
+        else _prevCard.Visible = false;
+
+        LayoutColumns();
+    }
+
+    private static string NameOf(string path)
+    {
+        string t = path.TrimEnd('/');
+        int i = t.LastIndexOf('/');
+        return i < 0 ? t : t[(i + 1)..];
     }
 
     private void LayoutColumns()
     {
-        int fixedW = 110 + 150 + 62;
-        _list.Columns[0].Width = Math.Max(200, _list.ClientSize.Width - fixedW - 24);
+        if (_list.Columns.Count < 4) return;
+        int fixedW = 110 + 146 + 70;
+        _list.Columns[0].Width = Math.Max(180, _list.ClientSize.Width - fixedW - 24);
     }
 
-    // ===== 状态栏 =====
-    private void BuildStatus()
+    // ===== 脚栏 =====
+    private void BuildFoot()
     {
-        _status = new StatusPanel { Dock = DockStyle.Bottom };
-        _status.CancelRequested += (_, _) =>
+        _foot = new StatusPanel { Dock = DockStyle.Bottom };
+        _foot.CancelRequested += (_, _) =>
         {
             try { _cts?.Cancel(); } catch { }
-            _status.Current = "正在取消…";
+            _foot.Current = "正在取消…";
         };
+        _foot.Dock = DockStyle.Bottom;
+        _foot.Height = 40;
     }
 
     // ===== 拖放 =====
@@ -343,34 +457,29 @@ public sealed class MainForm : Form
         try
         {
             CloseSource();
-            _status.Current = "正在读取…";
+            _foot.Current = "正在读取…";
             _source = OpenWithPassword(path, null);
             _currentPath = path;
+            _scope = "";
+            _filter = "";
+            _search.Box.Text = "";
 
             Text = $"{Path.GetFileName(path)}  —  Quiddre Unzip";
             _empty.Visible = false;
-            _listWrap.Visible = true;
+            LayoutCanvas();
+
+            BuildTree();
             Populate();
-
-            int files = _source.Items.Count(i => !i.IsDirectory);
-            long total = _source.Items.Where(i => !i.IsDirectory).Sum(i => i.Size);
-            _badgeText = BadgeOf(path);
-            _badge.Invalidate();
-            _fname.Text = Path.GetFileName(path);
-            _meta.Text = $"{_source.FormatName} · {Ui.Size(total)} · {files} 个文件";
-            _count.Text = _source.Items.Count(i => i.IsDirectory) > 0
-                ? $"{_source.Items.Count(i => i.IsDirectory)} 个文件夹"
-                : "";
-            _status.Current = "就绪";
+            UpdateHero();
+            _foot.Current = "就绪";
             SetButtons(true);
-
+            _foot.Reset();
         }
         catch (Exception ex)
         {
             if (ex is PasswordRequiredException) return;
-            _status.Current = "打开失败";
+            _foot.Current = "打开失败";
 
-            // 缺 Oodle 库不是“包坏了”，先把补库这一步摆在前面
             if (OfferOodle(ex.Message))
             {
                 OpenArchive(path);
@@ -387,9 +496,6 @@ public sealed class MainForm : Form
         }
     }
 
-    /// <summary>
-    /// 报错里提到 Oodle 时，问一句要不要手指定 oo2core dll。返回 true 表示用户指完了、可以重试打开。
-    /// </summary>
     private bool OfferOodle(string? message)
     {
         if (message == null || !message.Contains("Oodle") || !message.Contains("oo2core")) return false;
@@ -416,7 +522,7 @@ public sealed class MainForm : Form
         try
         {
             string file = Quiddre.Core.Diagnostics.DiagReport.Write(path, error, AppVersion(), extra);
-            _status.Current = "诊断报告：" + Path.GetFileName(file);
+            _foot.Current = "诊断报告：" + Path.GetFileName(file);
             if (MessageBox.Show(this, "报告已存到：\n" + file + "\n\n打开它所在的文件夹吗？",
                     "诊断报告", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                 Process.Start("explorer.exe", "/select,\"" + file + "\"");
@@ -427,7 +533,6 @@ public sealed class MainForm : Form
         }
     }
 
-    /// <summary>解压有跳过时的收尾：先看是不是缺 Oodle 库，再问要不要把失败原文导成报告。</summary>
     private void ExportFailed(ExtractReport rep)
     {
         bool oodle = rep.Errors.Any(e => e.Contains("oo2core"));
@@ -443,13 +548,14 @@ public sealed class MainForm : Form
             ExportDiag(null, _currentPath, "解压失败（共 " + rep.Failed + " 条，这里最多记 40 条）：\n" + rep.ErrorText(40));
     }
 
-    private static string AppVersion() => Application.ProductVersion.Split('+')[0];
+    private static string AppVersion() =>
+        typeof(MainForm).Assembly.GetName().Version?.ToString(3) ?? "1.7.4";
 
     private static string BadgeOf(string path)
     {
         string ext = Path.GetExtension(path).TrimStart('.').ToUpperInvariant();
-        if (ext.Length == 0 || ext.Length > 4) ext = ext.Length > 4 ? ext[..4] : "包";
-        return ext;
+        if (ext.Length == 0) return "包";
+        return ext.Length > 4 ? ext[..4] : ext;
     }
 
     private IArchiveSource OpenWithPassword(string path, string? pwd)
@@ -459,7 +565,6 @@ public sealed class MainForm : Form
         {
             try
             {
-                // 带兜底链：专用解码 → 7-Zip 内核 → 通用解码，三跳都不成会抛带人话的 ArchiveOpenException
                 return ArchiveOpener.OpenSmart(path, pwd);
             }
             catch (PasswordRequiredException)
@@ -473,51 +578,126 @@ public sealed class MainForm : Form
         }
     }
 
+    // ===== 目录树与列表 =====
+    private static string ParentOf(string p)
+    {
+        string t = p.TrimEnd('/');
+        int i = t.LastIndexOf('/');
+        return i < 0 ? "" : t[..i];
+    }
+
+    private void BuildTree()
+    {
+        _dirCounts.Clear();
+        _allDirs.Clear();
+        if (_source == null) return;
+
+        foreach (var i in _source.Items.Where(i => !i.IsDirectory))
+        {
+            string d = ParentOf(i.Path);
+            while (d.Length > 0)
+            {
+                _dirCounts[d] = _dirCounts.TryGetValue(d, out var n) ? n + 1 : 1;
+                d = ParentOf(d);
+            }
+        }
+        foreach (var i in _source.Items.Where(i => i.IsDirectory))
+            _dirCounts.TryAdd(i.Path.TrimEnd('/'), 0);
+
+        int rootFiles = _source.Items.Count(i => !i.IsDirectory && ParentOf(i.Path).Length == 0);
+        if (rootFiles > 0) _dirCounts[""] = rootFiles;
+
+        var dirs = new SortedSet<string>(_dirCounts.Keys.Where(k => k.Length > 0), StringComparer.OrdinalIgnoreCase);
+        _allDirs.AddRange(dirs);
+        _tree.Load(_allDirs, _dirCounts, "");
+    }
+
     private void Populate()
     {
         _list.BeginUpdate();
         _list.Items.Clear();
         if (_source != null)
         {
-            var files = _source.Items.Where(i => !i.IsDirectory)
-                                     .OrderBy(i => i.Path, StringComparer.OrdinalIgnoreCase)
-                                     .ToList();
-
-            // 目录集合：显式空目录 + 文件的父目录
-            var dirs = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var i in _source.Items.Where(i => i.IsDirectory))
-                dirs.Add(i.Path.TrimEnd('/'));
-            foreach (var f in files)
+            if (_filter.Length > 0)
             {
-                string d = Path.GetDirectoryName(f.Path.Replace('/', '\\'))?.Replace('\\', '/') ?? "";
-                while (d.Length > 0)
-                {
-                    dirs.Add(d);
-                    d = Path.GetDirectoryName(d.Replace('/', '\\'))?.Replace('\\', '/') ?? "";
-                }
+                foreach (var f in _source.Items.Where(i => !i.IsDirectory)
+                             .Where(i => i.Path.Contains(_filter, StringComparison.OrdinalIgnoreCase))
+                             .OrderBy(i => i.Path, StringComparer.OrdinalIgnoreCase))
+                    AddFileRow(f, f.Path);
             }
-
-            // 按路径顺序把目录行和文件行交织起来
-            var all = new List<(string Key, Row Row)>();
-            foreach (var d in dirs) all.Add((d + "/", new Row { Dir = d, Depth = d.Count(c => c == '/') }));
-            foreach (var f in files) all.Add((f.Path, new Row { Item = f, Depth = 0 }));
-
-            foreach (var (key, row) in all.OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase))
+            else
             {
-                if (row.Item != null &&
-                    Path.GetDirectoryName(row.Item.Path.Replace('/', '\\'))?.Replace('\\', '/') is string parent &&
-                    parent.Length > 0)
-                    row.Depth = parent.Count(c => c == '/') + 1;
+                string prefix = _scope.Length > 0 ? _scope.TrimEnd('/') + "/" : "";
 
-                var lvi = new ListViewItem(row.IsDir ? (row.Dir ?? "") : row.Item!.Path) { Tag = row };
-                lvi.SubItems.Add(row.IsDir ? "" : Ui.Size(row.Item!.Size));
-                lvi.SubItems.Add(row.IsDir ? "" : (row.Item!.Modified?.ToString("yyyy-MM-dd HH:mm") ?? ""));
-                lvi.SubItems.Add(row.IsDir ? "" : (row.Item!.Encrypted ? "加密" : ""));
-                _list.Items.Add(lvi);
+                foreach (var d in _dirCounts.Keys
+                             .Where(d => d.Length > 0 && string.Equals(ParentOf(d), _scope, StringComparison.OrdinalIgnoreCase))
+                             .OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
+                    _list.Items.Add(new ListViewItem(NameOf(d)) { Tag = new Row { Dir = d } });
+
+                foreach (var f in _source.Items.Where(i => !i.IsDirectory)
+                             .Where(i => string.Equals(ParentOf(i.Path), _scope, StringComparison.OrdinalIgnoreCase))
+                             .OrderBy(i => i.Path, StringComparer.OrdinalIgnoreCase))
+                    AddFileRow(f, NameOf(f.Path));
             }
         }
         _list.EndUpdate();
         LayoutColumns();
+        UpdateCrumb();
+        UpdateHero();
+    }
+
+    private void AddFileRow(ArchiveItem f, string display)
+    {
+        var lvi = new ListViewItem(display) { Tag = new Row { Item = f } };
+        lvi.SubItems.Add(Ui.Size(f.Size));
+        lvi.SubItems.Add(f.Modified?.ToString("yyyy-MM-dd HH:mm") ?? "");
+        lvi.SubItems.Add(f.Encrypted ? "加密" : "");
+        _list.Items.Add(lvi);
+    }
+
+    private void GoUp()
+    {
+        if (_scope.Length == 0) return;
+        _tree.SetScope(ParentOf(_scope));
+    }
+
+    private void UpdateCrumb()
+    {
+        if (_source == null) return;
+        string name = _currentPath == null ? "" : Path.GetFileName(_currentPath);
+        _crumb.Text = _filter.Length > 0
+            ? $"筛选 “{_filter}”"
+            : (_scope.Length == 0 ? "根目录" : _scope);
+        _crumb.Root = name;
+        _crumb.CountText = _filter.Length > 0
+            ? $"{_list.Items.Count} 个结果"
+            : $"{_list.Items.Count} 项";
+        _crumb.CanUp = _scope.Length > 0;
+        _crumb.Invalidate();
+    }
+
+    private void UpdateHero()
+    {
+        if (_source == null)
+        {
+            _hero.Clear();
+            return;
+        }
+
+        int files = _source.Items.Count(i => !i.IsDirectory);
+        long total = _source.Items.Where(i => !i.IsDirectory).Sum(i => i.Size);
+        long inside = 0;
+        try { inside = new FileInfo(_currentPath!).Length; } catch { }
+
+        _hero.Set(
+            Path.GetFileName(_currentPath ?? ""),
+            BadgeOf(_currentPath ?? ""),
+            _source.FormatName,
+            total,
+            files,
+            inside,
+            _source.Items.Any(i => i.Encrypted),
+            _source.Items.Count(i => i.IsDirectory));
     }
 
     private void CloseSource()
@@ -525,6 +705,10 @@ public sealed class MainForm : Form
         _source?.Dispose();
         _source = null;
         _list.Items.Clear();
+        _tree.Clear();
+        _prev.ShowNothing();
+        _hero.Clear();
+        LayoutCanvas();
     }
 
     // ===== 解压 =====
@@ -557,7 +741,7 @@ public sealed class MainForm : Form
         RunBackground("解压", progress => _lastReport = src.Extract(dest, selected, progress, _cts!.Token), () =>
         {
             var rep = _lastReport;
-            _status.Current = rep?.Summary() ?? "解压完成";
+            _foot.Current = rep?.Summary() ?? "解压完成";
             if (rep == null) return;
 
             if (rep.Failed > 0)
@@ -581,7 +765,12 @@ public sealed class MainForm : Form
     {
         if (_source == null || _list.SelectedItems.Count == 0) return;
         if ((_list.SelectedItems[0].Tag as Row)?.Item is not ArchiveItem item) return;
+        OpenExternally(item);
+    }
 
+    private void OpenExternally(ArchiveItem item)
+    {
+        if (_source == null) return;
         try
         {
             var bytes = _source.ReadEntry(item.Path);
@@ -597,6 +786,74 @@ public sealed class MainForm : Form
         }
     }
 
+    private void ExtractOne(ArchiveItem item)
+    {
+        if (_source == null) return;
+        using var dlg = new FolderBrowserDialog { Description = "把这个文件解压到哪", UseDescriptionForTitle = true };
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        string dest = dlg.SelectedPath;
+        if (Safety.IsForbiddenTarget(dest))
+        {
+            MessageBox.Show(this, "不建议直接解压到系统目录，请换一个文件夹。", "Quiddre Unzip");
+            return;
+        }
+        var src = _source;
+        RunBackground("解压", p => _lastReport = src.Extract(dest, new HashSet<string> { item.Path }, p, _cts!.Token),
+            () => { _foot.Current = _lastReport?.Summary() ?? "解压完成"; });
+    }
+
+    // ===== 预览 =====
+    private void UpdatePreview()
+    {
+        if (_source == null) { _prev.ShowNothing(); return; }
+
+        var selected = _list.SelectedItems.Cast<ListViewItem>().ToList();
+        if (selected.Count == 0) { _prev.ShowNothing(); return; }
+        if (selected.Count > 1) { _prev.ShowMulti(selected.Count); return; }
+
+        if ((selected[0].Tag as Row)?.Item is not ArchiveItem item)
+        {
+            var dir = (selected[0].Tag as Row)?.Dir;
+            if (dir != null) _prev.ShowFolder(dir, _dirCounts.TryGetValue(dir, out var n) ? n : 0);
+            return;
+        }
+
+        _previewCts?.Cancel();
+        _previewCts = new CancellationTokenSource();
+        var token = _previewCts.Token;
+        var src = _source;
+        _prev.ShowLoading(item);
+
+        Task.Run(() =>
+        {
+            try
+            {
+                if (token.IsCancellationRequested) return;
+                var bytes = src.ReadEntry(item.Path);
+                if (token.IsCancellationRequested) return;
+                BeginInvoke(() => { if (!token.IsCancellationRequested) _prev.Show(item, bytes); });
+            }
+            catch (Exception ex)
+            {
+                BeginInvoke(() => { if (!token.IsCancellationRequested) _prev.ShowError(item, ex.Message); });
+            }
+        });
+    }
+
+    private void CopyListing()
+    {
+        if (_source == null) return;
+        var sb = new StringBuilder();
+        foreach (var i in _source.Items.OrderBy(x => x.Path, StringComparer.OrdinalIgnoreCase))
+            sb.AppendLine(i.Path + (i.IsDirectory ? "/" : $"\t{i.Size}"));
+        try
+        {
+            Clipboard.SetText(sb.ToString());
+            _foot.Current = $"已复制清单（{_source.Items.Count} 行）";
+        }
+        catch (Exception ex) { _foot.Current = "复制失败：" + ex.Message; }
+    }
+
     private void RunBackground(string phase, Action<IProgress<ProgressInfo>> work, Action? done)
     {
         _cts = new CancellationTokenSource();
@@ -605,27 +862,27 @@ public sealed class MainForm : Form
         _lastDone = 0;
         _lastTick = 0;
         _speed = 0;
-        _status.Busy = true;
-        _status.Percent = 0;
-        _status.SpeedText = "";
-        _status.Remaining = "";
-        _status.Current = phase + "…";
+        _foot.Busy = true;
+        _foot.Percent = 0;
+        _foot.SpeedText = "";
+        _foot.Remaining = "";
+        _foot.Current = phase + "…";
 
         var progress = new Progress<ProgressInfo>(p =>
         {
-            _status.Current = string.IsNullOrEmpty(p.Current) ? p.Phase : $"{p.Phase}：{p.Current}";
-            _status.Percent = p.Percent;
+            _foot.Current = string.IsNullOrEmpty(p.Current) ? p.Phase : $"{p.Phase}：{p.Current}";
+            _foot.Percent = p.Percent;
 
             long now = Environment.TickCount64;
             if (_lastTick > 0 && now > _lastTick && p.DoneBytes >= _lastDone)
             {
                 double inst = (p.DoneBytes - _lastDone) * 1000.0 / (now - _lastTick);
                 _speed = _speed <= 0 ? inst : _speed * 0.7 + inst * 0.3;
-                _status.SpeedText = _speed > 1024 ? Ui.Size((long)_speed) + "/s" : "";
+                _foot.SpeedText = _speed > 1024 ? Ui.Size((long)_speed) + "/s" : "";
                 if (p.TotalBytes > 0 && _speed > 1024 * 64)
                 {
                     double left = (p.TotalBytes - p.DoneBytes) / _speed;
-                    _status.Remaining = left >= 1 ? "剩 " + TimeSpan.FromSeconds(left).ToString(@"mm\:ss") : "";
+                    _foot.Remaining = left >= 1 ? "剩 " + TimeSpan.FromSeconds(left).ToString(@"mm\:ss") : "";
                 }
             }
             _lastDone = p.DoneBytes;
@@ -643,8 +900,8 @@ public sealed class MainForm : Form
             BeginInvoke(() =>
             {
                 SetBusy(false);
-                _status.Busy = false;
-                _status.Percent = 100;
+                _foot.Busy = false;
+                _foot.Percent = 100;
                 done?.Invoke();
             });
         });
@@ -656,9 +913,8 @@ public sealed class MainForm : Form
         _btnNew.Enabled = !busy;
         _btnAll.Enabled = !busy && _source != null;
         _btnSel.Enabled = !busy && _source != null;
-        _btnApk.Enabled = !busy && _source != null;
         Cursor = busy ? Cursors.WaitCursor : Cursors.Default;
-        _status.ShowCancel = busy;
+        _foot.ShowCancel = busy;
     }
 
     private void CreateNew(IEnumerable<string>? initial = null)
@@ -666,7 +922,7 @@ public sealed class MainForm : Form
         using var f = new CreateForm(initial);
         if (f.ShowDialog(this) == DialogResult.OK && f.ResultPath != null)
         {
-            _status.Current = "已生成：" + f.ResultPath;
+            _foot.Current = "已生成：" + f.ResultPath;
             if (MessageBox.Show(this, "要现在打开这个压缩包吗？", "Quiddre Unzip",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                 OpenArchive(f.ResultPath);
@@ -690,9 +946,9 @@ public sealed class MainForm : Form
     private void ApplyFileIcons()
     {
         var log = FileIcons.Install();
-        string msg = "已把 zip / zipx / rar / 7z / qup / tar / gz / xz / bz2 / zst / iso / cab / wim / dmg / chm / rpm / deb 这些压缩包的图标换成 Quiddre Unzip 的样式。`n`n" +
-                     "桌面或资源管理器没立刻变的话，按一下 F5，或者重启资源管理器。`n`n" +
-                     "图标文件：" + FileIcons.IconPath + "`n" +
+        string msg = "已把 zip / zipx / rar / 7z / qup / tar / gz / xz / bz2 / zst / iso / cab / wim / dmg / chm / rpm / deb 这些压缩包的图标换成 Quiddre Unzip 的样式。\n\n" +
+                     "桌面或资源管理器没立刻变的话，按一下 F5，或者重启资源管理器。\n\n" +
+                     "图标文件：" + FileIcons.IconPath + "\n" +
                      "只改图标，双击仍然按你原来的方式打开。";
         MessageBox.Show(this, msg, "图标已更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
@@ -701,274 +957,5 @@ public sealed class MainForm : Form
     {
         using var dlg = new AboutForm();
         dlg.ShowDialog(this);
-    }
-}
-
-// ===== 空状态 =====
-internal sealed class EmptyPanel : Panel
-{
-    private FlatButton _open, _create;
-    public event EventHandler? OpenClick;
-    public event EventHandler? CreateClick;
-
-    private bool _hot;
-    public bool Hot
-    {
-        get => _hot;
-        set { if (_hot != value) { _hot = value; Invalidate(); } }
-    }
-
-    public EmptyPanel()
-    {
-        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
-                 ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-        BackColor = Color.White;
-
-        _open = new FlatButton("选择文件", null, FlatButton.Kind.Primary, 104) { Height = 36 };
-        _create = new FlatButton("新建压缩包", null, FlatButton.Kind.Soft, 118) { Height = 36 };
-        _open.Click += (_, _) => OpenClick?.Invoke(this, EventArgs.Empty);
-        _create.Click += (_, _) => CreateClick?.Invoke(this, EventArgs.Empty);
-        Controls.Add(_open);
-        Controls.Add(_create);
-    }
-
-    protected override void OnResize(EventArgs e)
-    {
-        base.OnResize(e);
-        int cy = Height / 2;
-        int top = cy - 108;
-        _open.Location = new Point(Width / 2 - 118, top + 176);
-        _create.Location = new Point(Width / 2 + 12, top + 176);
-    }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        var g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(Color.White);
-
-        var box = new Rectangle(26, 24, Math.Max(10, Width - 52), Math.Max(10, Height - 48));
-        Ui.FillRound(g, box, 14, _hot ? Color.FromArgb(0xFB, 0xFB, 0xFF) : Color.White);
-        Ui.StrokeRound(g, box, 14, _hot ? Ui.Accent : Color.FromArgb(0xD3, 0xD7, 0xDF), _hot ? 2f : 1.5f, DashStyle.Dash);
-
-        int cx = Width / 2;
-        int cy = Height / 2;
-        int top = cy - 108;
-
-        var circle = new Rectangle(cx - 32, top, 64, 64);
-        Ui.FillRound(g, circle, 18, Ui.AccentSoft);
-        var logo = VectorIcons.Get("drop", 30, Ui.Accent);
-        g.DrawImage(logo, cx - 15, top + 17, 30, 30);
-
-        TextRenderer.DrawText(g, "把压缩包拖到这里", Ui.F(13.5f, FontStyle.Bold),
-            new Rectangle(0, top + 80, Width, 26), Ui.Ink,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-
-        TextRenderer.DrawText(g, "ZIP、7Z、RAR、QUP、TAR、ISO 等 50 多种格式；文件夹拖进来直接新建压缩包",
-            Ui.F(9.5f), new Rectangle(0, top + 110, Width, 22), Ui.Ink3,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-
-        TextRenderer.DrawText(g, "ZIP   ·   QUP   ·   7Z   ·   RAR   ·   TAR.GZ   ·   ISO   ·   APK   ·   +40",
-            Ui.F(8.5f), new Rectangle(0, top + 226, Width, 20), Color.FromArgb(0xB4, 0xBA, 0xC4),
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-    }
-}
-
-// ===== 列表行数据 =====
-internal sealed class Row
-{
-    public ArchiveItem? Item;
-    public string? Dir;
-    public int Depth;
-    public bool IsDir => Item == null;
-}
-
-// ===== 可预览图标的列表 =====
-internal sealed class ArchiveList : ListView
-{
-    public ArchiveList()
-    {
-        SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
-        DoubleBuffered = true;
-        OwnerDraw = true;
-        DrawColumnHeader += OnDrawHeader;
-        DrawItem += OnDrawRow;
-    }
-
-    private void OnDrawHeader(object? sender, DrawListViewColumnHeaderEventArgs e)
-    {
-        var g = e.Graphics;
-        g.FillRectangle(new SolidBrush(Color.White), e.Bounds);
-        using (var pen = new Pen(Ui.Line))
-            g.DrawLine(pen, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
-
-        var textRect = new Rectangle(e.Bounds.X + 12, e.Bounds.Y, e.Bounds.Width - 16, e.Bounds.Height);
-        var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix;
-        if (e.ColumnIndex == 1) flags |= TextFormatFlags.Right;
-        TextRenderer.DrawText(g, e.Header!.Text, Ui.F(8.5f), textRect, Ui.Ink3, flags);
-    }
-
-    private void OnDrawRow(object? sender, DrawListViewItemEventArgs e)
-    {
-        e.DrawDefault = false;
-        var g = e.Graphics;
-        var row = e.Item.Tag as Row;
-        bool sel = e.Item.Selected;
-        var bd = e.Bounds;
-
-        using (var b = new SolidBrush(sel ? Ui.AccentSoft : Color.White)) g.FillRectangle(b, bd);
-        using (var pen = new Pen(Color.FromArgb(0xF5, 0xF6, 0xF8)))
-            g.DrawLine(pen, bd.X + 10, bd.Bottom - 1, bd.Right - 10, bd.Bottom - 1);
-
-        int c0 = Columns[0].Width;
-        int indent = 12 + (row?.Depth ?? 0) * 16;
-        int size = 22;
-
-        var img = row?.IsDir == true
-            ? VectorIcons.Get("folder", size, VectorIcons.FolderColor)
-            : (row?.Item != null ? Load(row.Item.Path, size) : VectorIcons.Get("file", size, VectorIcons.GrayColor));
-        g.DrawImage(img, bd.X + indent, bd.Y + (bd.Height - size) / 2, size, size);
-
-        string name = row?.IsDir == true
-            ? Path.GetFileName((row.Dir ?? "").TrimEnd('/'))
-            : (row?.Item?.Path ?? e.Item.Text);
-        if (row?.IsDir != true && name.Contains('/')) name = name[(name.LastIndexOf('/') + 1)..];
-
-        var nr = new Rectangle(bd.X + indent + size + 8, bd.Y, Math.Max(10, c0 - indent - size - 24), bd.Height);
-        TextRenderer.DrawText(g, name, Ui.F(9f, row?.IsDir == true ? FontStyle.Bold : FontStyle.Regular), nr,
-            sel ? Ui.Accent : (row?.IsDir == true ? Ui.Ink : Ui.Ink2),
-            TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-
-        if (row == null || row.IsDir) return;
-
-        Color dim = sel ? Ui.Accent : Ui.Ink3;
-        int x1 = bd.X + c0;
-        int x2 = x1 + Columns[1].Width;
-        int x3 = x2 + Columns[2].Width;
-
-        TextRenderer.DrawText(g, e.Item.SubItems[1].Text, Ui.F(8.8f),
-            new Rectangle(x1, bd.Y, Columns[1].Width - 14, bd.Height), sel ? Ui.Accent : Ui.Ink2,
-            TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-
-        TextRenderer.DrawText(g, e.Item.SubItems[2].Text, Ui.F(8.8f),
-            new Rectangle(x2 + 6, bd.Y, Columns[2].Width - 12, bd.Height), dim,
-            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-
-        TextRenderer.DrawText(g, e.Item.SubItems[3].Text, Ui.F(8.8f),
-            new Rectangle(x3 + 6, bd.Y, Math.Max(10, bd.Right - x3 - 10), bd.Height), dim,
-            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-    }
-    private static readonly Dictionary<string, Image> TypeIcons = new();
-
-    private static Image Load(string path, int size)
-    {
-        var (icon, color) = VectorIcons.ForFile(path);
-        string key = icon + size;
-        if (TypeIcons.TryGetValue(key, out var img)) return img;
-        img = VectorIcons.Get(icon, size, color);
-        TypeIcons[key] = img;
-        return img;
-    }
-}
-
-// ===== 状态栏 =====
-internal sealed class StatusPanel : Panel
-{
-    public event EventHandler? CancelRequested;
-
-    private string _current = "就绪 · 拖入压缩包，或点击“打开压缩包”";
-    private int _percent;
-    private bool _busy, _showCancel;
-    private Rectangle _cancelRect;
-
-    public StatusPanel()
-    {
-        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
-                 ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-        Height = 34;
-        BackColor = Ui.Soft;
-        Cursor = Cursors.Default;
-        Font = Ui.F(8.5f);
-    }
-
-    public string Current { get => _current; set { _current = value ?? ""; Invalidate(); } }
-    public int Percent { get => _percent; set { _percent = Math.Clamp(value, 0, 100); Invalidate(); } }
-    public string SpeedText = "";
-    public string Remaining = "";
-
-    public bool Busy { get => _busy; set { _busy = value; SpeedText = ""; Remaining = ""; Invalidate(); } }
-    public bool ShowCancel { get => _showCancel; set { _showCancel = value; Invalidate(); } }
-
-    protected override void OnMouseMove(MouseEventArgs e)
-    {
-        Cursor = _showCancel && _cancelRect.Contains(e.Location) ? Cursors.Hand : Cursors.Default;
-        base.OnMouseMove(e);
-    }
-
-    protected override void OnMouseDown(MouseEventArgs e)
-    {
-        if (_showCancel && _cancelRect.Contains(e.Location)) CancelRequested?.Invoke(this, EventArgs.Empty);
-        base.OnMouseDown(e);
-    }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        var g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(Ui.Soft);
-        using (var pen = new Pen(Ui.Line)) g.DrawLine(pen, 0, 0, Width, 0);
-
-        int pad = 14;
-        int right = Width - pad;
-        int cy = Height / 2;
-
-        // 右侧：取消 / 速度 / 进度 / 百分比 / 剩余
-        if (_showCancel)
-        {
-            _cancelRect = new Rectangle(right - 34, cy - 9, 34, 18);
-            TextRenderer.DrawText(g, "取消", Font, _cancelRect, Ui.Accent,
-                TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
-            right -= 46;
-        }
-        else _cancelRect = Rectangle.Empty;
-
-        if (!string.IsNullOrEmpty(Remaining))
-        {
-            var r = new Rectangle(right - 56, 0, 56, Height);
-            TextRenderer.DrawText(g, Remaining, Font, r, Ui.Ink3, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
-            right -= 62;
-        }
-
-        if (_busy)
-        {
-            var pct = new Rectangle(right - 34, 0, 34, Height);
-            TextRenderer.DrawText(g, _percent + "%", Font, pct, Ui.Ink2, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
-            right -= 42;
-
-            int barW = 150;
-            var track = new Rectangle(right - barW, cy - 2, barW, 4);
-            Ui.FillRound(g, track, 2, Color.FromArgb(0xE4, 0xE6, 0xEA));
-            int w = (int)(barW * _percent / 100.0);
-            if (w > 0) Ui.FillRound(g, new Rectangle(track.X, track.Y, w, 4), 2, Ui.Accent);
-            right -= barW + 12;
-
-            if (!string.IsNullOrEmpty(SpeedText))
-            {
-                var sp = new Rectangle(right - 90, 0, 90, Height);
-                TextRenderer.DrawText(g, SpeedText, Font, sp, Ui.Ink3, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
-                right -= 96;
-            }
-        }
-        else
-        {
-            string ver = "v" + Application.ProductVersion.Split('+')[0];
-            var vr = new Rectangle(Width - 120, 0, 106, Height);
-            TextRenderer.DrawText(g, ver, Font, vr, Color.FromArgb(0xB4, 0xBA, 0xC4),
-                TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
-        }
-
-        var textRect = new Rectangle(pad, 0, Math.Max(40, right - pad - 8), Height);
-        TextRenderer.DrawText(g, _current, Font, textRect, Ui.Ink3,
-            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
     }
 }
