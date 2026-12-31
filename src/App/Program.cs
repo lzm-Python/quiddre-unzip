@@ -78,6 +78,11 @@ internal static class Program
                     cf.AutoStart = Array.IndexOf(args, "--autostart") >= 0;
                     int fmt = Array.IndexOf(args, "--fmt");
                     if (fmt >= 0 && fmt + 1 < args.Length && int.TryParse(args[fmt + 1], out int fi)) cf.FmtIndex = fi;
+                    // 密码与分卷要在格式之后设：换格式会走 SyncCapability 把这两项清空
+                    int pwd = Array.IndexOf(args, "--pwd");
+                    if (pwd >= 0 && pwd + 1 < args.Length) cf.Pwd = args[pwd + 1];
+                    int vol = Array.IndexOf(args, "--vol");
+                    if (vol >= 0 && vol + 1 < args.Length && int.TryParse(args[vol + 1], out int vi)) cf.VolIndex = vi;
                     f = cf;
                 }
                 else
