@@ -1,5 +1,6 @@
 using System.Text;
 using System.Windows.Forms;
+using Quiddre.Core;
 
 namespace Quiddre.App;
 
@@ -54,6 +55,40 @@ internal static class Program
                 System.IO.Path.Combine(System.IO.Path.GetTempPath(), "quiddre-assoc.log"),
                 string.Join(Environment.NewLine, log) + Environment.NewLine);
             return;
+        }
+
+        // 截图/自动化用：--panel create|about 直接拉起单个子窗口，--dark 强制深色
+        int panel = Array.IndexOf(args, "--panel");
+        if (panel >= 0 && panel + 1 < args.Length)
+        {
+            string which = args[panel + 1].ToLowerInvariant();
+            if (which is "create" or "about")
+            {
+                ApplicationConfiguration.Initialize();
+                Ui.SetDark(Array.IndexOf(args, "--dark") >= 0
+                    || (Array.IndexOf(args, "--light") < 0 && Settings.Theme == "dark"));
+
+                Form f;
+                if (which == "create")
+                {
+                    var srcs = new List<string>();
+                    for (int i = panel + 2; i < args.Length; i++)
+                        if (File.Exists(args[i]) || Directory.Exists(args[i])) srcs.Add(args[i]);
+                    var cf = new CreateForm(srcs);
+                    cf.AutoStart = Array.IndexOf(args, "--autostart") >= 0;
+                    int fmt = Array.IndexOf(args, "--fmt");
+                    if (fmt >= 0 && fmt + 1 < args.Length && int.TryParse(args[fmt + 1], out int fi)) cf.FmtIndex = fi;
+                    f = cf;
+                }
+                else
+                {
+                    f = new AboutForm();
+                    // 单独拉起给截图用：不挂任务栏的话脚本按 MainWindowHandle 找不到它
+                    f.ShowInTaskbar = true;
+                }
+                Application.Run(f);
+                return;
+            }
         }
 
         ApplicationConfiguration.Initialize();
