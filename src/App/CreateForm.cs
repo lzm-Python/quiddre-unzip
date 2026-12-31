@@ -6,6 +6,10 @@ using Quiddre.Core;
 
 namespace Quiddre.App;
 
+/// <summary>
+/// 新建压缩包。1.7.5 起跟主窗口同一套语言：Bg 底、两张卡片、胶囊按钮与胶囊分段选择器，
+/// 深浅色都跟主窗口走（Ui.P 在打开前已经由主窗口设好）。
+/// </summary>
 public sealed class CreateForm : Form
 {
     private sealed class Item
@@ -19,199 +23,197 @@ public sealed class CreateForm : Form
     }
 
     private readonly ListBox _list = new();
-    private readonly ComboBox _format = new();
-    private readonly ComboBox _level = new();
-    private readonly ComboBox _volume = new();
-    private readonly TextBox _pwd = new();
+    private readonly Label _listEmpty = new();
+    private readonly SegPicker _format = new();
+    private readonly SegPicker _level = new();
+    private readonly ChipDrop _volume = new();
+    private readonly Field _pwd;
     private readonly Field _out = new();
     private readonly Label _hint = new();
     private readonly ThinBar _bar = new();
     private readonly FlatButton _start;
     private readonly FlatButton _cancel;
 
+    private readonly Card _cardList = new();
+    private readonly Card _cardOpt = new();
+    private readonly Label _listTitle = new();
+    private readonly Label _lblFmt = new();
+    private readonly Label _lblLvl = new();
+    private readonly Label _lblVol = new();
+    private readonly Label _lblPwd = new();
+    private readonly Label _lblOut = new();
+    private readonly FlatButton _browse;
+    private readonly FlatButton _btnFile;
+    private readonly FlatButton _btnDir;
+    private readonly FlatButton _btnDel;
+    private readonly FlatButton _btnClear;
+
     private CancellationTokenSource? _cts;
     private bool _running;
 
     public string? ResultPath { get; private set; }
+
+    /// <summary>给自动化验证用：Show 之后立刻按当前设置开压。</summary>
+    internal bool AutoStart { get; set; }
+
+    /// <summary>给自动化验证用：直接指定格式段（0 ZIP / 1 QUP / 2 TAR.GZ / 3 TAR / 4 GZ / 5 7Z）。</summary>
+    internal int FmtIndex
+    {
+        get => _format.SelectedIndex;
+        set => _format.SelectedIndex = value;
+    }
 
     public CreateForm() : this(null) { }
 
     public CreateForm(IEnumerable<string>? initial)
     {
         Text = "新建压缩包";
-        Width = 660;
-        Height = 640;
-        MinimumSize = new Size(600, 560);
+        Width = 720;
+        Height = 764;
+        MinimumSize = new Size(680, 700);
         StartPosition = FormStartPosition.CenterParent;
         Font = Ui.F(9.5f);
-        BackColor = Color.White;
+        BackColor = Ui.P.Bg;
         AllowDrop = true;
+        KeyPreview = true;
+        DoubleBuffered = true;
+        Padding = new Padding(20, 0, 20, 0);
 
-        // ===== 顶部标题 =====
-        var head = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = Color.White };
+        // ===== 身份区 =====
+        var head = new Panel { Dock = DockStyle.Top, Height = 100, BackColor = Ui.P.Bg };
         var title = new Label
         {
             Text = "新建压缩包",
-            Font = Ui.F(12f, FontStyle.Bold),
+            Font = Ui.F(15f, FontStyle.Bold),
             ForeColor = Ui.Ink,
             AutoSize = true,
-            Location = new Point(18, 14)
+            Location = new Point(2, 16)
         };
         var sub = new Label
         {
-            Text = "文件夹会连目录结构一起打包，空文件夹也保留",
+            Text = "文件夹会连目录结构一起打包，空文件夹也保留；也可以直接把文件拖进来",
             Font = Ui.F(8.8f),
             ForeColor = Ui.Ink3,
             AutoSize = true,
-            Location = new Point(19, 38)
+            Location = new Point(3, 50)
         };
         head.Controls.Add(title);
         head.Controls.Add(sub);
 
-        // ===== 工具条 =====
-        var tools = new Panel { Dock = DockStyle.Top, Height = 44, BackColor = Color.White, Padding = new Padding(14, 4, 14, 0) };
-        var flow = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            WrapContents = false,
-            BackColor = Color.White,
-            AutoSize = false
-        };
-        var btnFile = new FlatButton("添加文件", "addFile", FlatButton.Kind.Ghost);
-        var btnDir = new FlatButton("添加文件夹", "addFolder", FlatButton.Kind.Ghost);
-        var btnDel = new FlatButton("移除", null, FlatButton.Kind.Ghost, 62);
-        var btnClear = new FlatButton("清空", null, FlatButton.Kind.Ghost, 62);
-        btnFile.Margin = new Padding(0, 0, 4, 0);
-        btnDir.Margin = new Padding(0, 0, 12, 0);
-        btnDel.Margin = new Padding(0, 0, 4, 0);
-        flow.Controls.Add(btnFile);
-        flow.Controls.Add(btnDir);
-        flow.Controls.Add(btnDel);
-        flow.Controls.Add(btnClear);
-        tools.Controls.Add(flow);
+        // ===== 卡一：待压缩清单 =====
+        _cardList.Dock = DockStyle.Fill;
 
-        // ===== 列表 =====
-        var listHost = new Panel { Dock = DockStyle.Fill, Padding = new Padding(18, 2, 18, 8), BackColor = Color.White };
-        var listBox = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
-        listBox.Paint += (_, e) =>
-        {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            Ui.StrokeRound(e.Graphics, new Rectangle(0, 0, listBox.Width - 1, listBox.Height - 1), 9, Ui.Line);
-        };
+        var listHead = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Ui.P.Card };
+        _listTitle.Text = "待压缩清单";
+        _listTitle.Font = Ui.F(11f, FontStyle.Bold);
+        _listTitle.ForeColor = Ui.Ink;
+        _listTitle.AutoSize = true;
+        _listTitle.Location = new Point(14, 16);
 
+        _btnFile = new FlatButton("添加文件", "addFile", FlatButton.Kind.Soft);
+        _btnDir = new FlatButton("添加文件夹", "addFolder", FlatButton.Kind.Glass);
+        _btnDel = new FlatButton("移除", null, FlatButton.Kind.Ghost, 66);
+        _btnClear = new FlatButton("清空", null, FlatButton.Kind.Ghost, 66);
+        foreach (var b in new Control[] { _btnFile, _btnDir, _btnDel, _btnClear })
+        {
+            b.Height = 32;
+            listHead.Controls.Add(b);
+        }
+        listHead.Controls.Add(_listTitle);
+        listHead.Resize += (_, _) => LayoutListHead();
+
+        var listHost = new Panel { Dock = DockStyle.Fill, BackColor = Ui.P.Card, Padding = new Padding(12, 0, 12, 12) };
         _list.Dock = DockStyle.Fill;
         _list.BorderStyle = BorderStyle.None;
         _list.DrawMode = DrawMode.OwnerDrawFixed;
-        _list.ItemHeight = 32;
+        _list.ItemHeight = 34;
         _list.SelectionMode = SelectionMode.MultiExtended;
         _list.IntegralHeight = false;
-        _list.BackColor = Color.White;
-        _list.Margin = new Padding(0);
+        _list.BackColor = Ui.P.Card;
+        _list.ForeColor = Ui.P.Ink;
         _list.DrawItem += DrawListItem;
         _list.DoubleClick += (_, _) => PreviewSelected();
+        _list.Visible = false;   // 空的时候让位给提示层，两者都 Dock=Fill 会互相压成 0 高
+        listHost.Controls.Add(_list);
 
-        var pad = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(1) };
-        pad.Controls.Add(_list);
-        listBox.Controls.Add(pad);
-        listHost.Controls.Add(listBox);
+        _listEmpty.Dock = DockStyle.Fill;
+        _listEmpty.Text = "把文件或文件夹拖进这个窗口，或用上面的按钮添加";
+        _listEmpty.TextAlign = ContentAlignment.MiddleCenter;
+        _listEmpty.BackColor = Ui.P.Card;
+        _listEmpty.ForeColor = Ui.Ink3;
+        _listEmpty.Font = Ui.F(9f);
+        listHost.Controls.Add(_listEmpty);
 
-        // ===== 选项区 =====
-        var opt = new Panel { Dock = DockStyle.Bottom, Height = 178, BackColor = Color.White, Padding = new Padding(18, 0, 18, 0) };
-        var lFmt = new Label { Text = "格式", Font = Ui.F(8.8f), ForeColor = Ui.Ink2, AutoSize = true, Location = new Point(19, 10) };
-        _format.DropDownStyle = ComboBoxStyle.DropDownList;
-        _format.FlatStyle = FlatStyle.Flat;
-        _format.Font = Ui.F(9.3f);
-        _format.Items.AddRange(new object[] { "ZIP（兼容优先）", "QUP（自家格式，更小）", "TAR.GZ（Linux）", "TAR（不压缩）", "GZ（单文件）", "7Z（更小，可加密）" });
-        _format.SelectedIndex = 1;
-        _format.SetBounds(66, 4, 210, 26);
+        _cardList.Controls.Add(listHost);
+        _cardList.Controls.Add(listHead);
 
-        var lLvl = new Label { Text = "级别", Font = Ui.F(8.8f), ForeColor = Ui.Ink2, AutoSize = true, Location = new Point(300, 10) };
-        _level.DropDownStyle = ComboBoxStyle.DropDownList;
-        _level.FlatStyle = FlatStyle.Flat;
-        _level.Font = Ui.F(9.3f);
-        _level.Items.AddRange(new object[] { "仅存储（最快）", "快速", "标准", "极限（最小）" });
-        _level.SelectedIndex = 2;
-        _level.SetBounds(346, 4, 200, 26);
+        // ===== 卡二：输出设置 =====
+        _cardOpt.Dock = DockStyle.Bottom;
+        _cardOpt.Height = 172;
 
-        var lOut = new Label { Text = "存到", Font = Ui.F(8.8f), ForeColor = Ui.Ink2, AutoSize = true, Location = new Point(19, 50) };
-        _out.SetBounds(66, 44, 300, 34);
-        _out.Anchor = AnchorStyles.Left | AnchorStyles.Top;
-        var browse = new FlatButton("浏览", null, FlatButton.Kind.Ghost, 72) { Height = 34 };
-        browse.Anchor = AnchorStyles.Left | AnchorStyles.Top;
-        browse.Click += (_, _) => Browse();
-
-        // 分卷 + 密码：只有 ZIP 和 7Z 能选，别的格式这两项会自己灰掉
-        var lVol = new Label { Text = "分卷", Font = Ui.F(8.8f), ForeColor = Ui.Ink2, AutoSize = true, Location = new Point(19, 92) };
-        _volume.DropDownStyle = ComboBoxStyle.DropDownList;
-        _volume.FlatStyle = FlatStyle.Flat;
-        _volume.Font = Ui.F(9.3f);
-        _volume.Items.AddRange(new object[] { "不分卷", "100 MB", "700 MB（CD）", "1 GB", "2 GB", "4 GB" });
-        _volume.SelectedIndex = 0;
-        _volume.SetBounds(66, 86, 210, 26);
-
-        var lPwd = new Label { Text = "密码", Font = Ui.F(8.8f), ForeColor = Ui.Ink2, AutoSize = true, Location = new Point(300, 92) };
-        _pwd.Font = Ui.F(9.3f);
-        _pwd.BorderStyle = BorderStyle.FixedSingle;
-        _pwd.PasswordChar = '●';
-        _pwd.SetBounds(346, 86, 200, 26);
-        var pwdTip = new Label
+        _lblFmt.Text = "格式"; _lblLvl.Text = "级别"; _lblVol.Text = "分卷";
+        _lblPwd.Text = "密码"; _lblOut.Text = "存到";
+        foreach (var l in new[] { _lblFmt, _lblLvl, _lblVol, _lblPwd, _lblOut })
         {
-            Text = "留空不加密",
-            Font = Ui.F(8f),
-            ForeColor = Ui.Ink3,
-            AutoSize = true,
-            Location = new Point(552, 92)
+            l.Font = Ui.F(8.8f);
+            l.ForeColor = Ui.Ink2;
+            l.AutoSize = false;
+            l.Height = 34;
+            l.TextAlign = ContentAlignment.MiddleLeft;
+            _cardOpt.Controls.Add(l);
+        }
+
+        _format.SetItems("ZIP", "QUP", "TAR.GZ", "TAR", "GZ", "7Z");
+        _format.SelectedIndex = 1;
+        _level.SetItems("存储", "快速", "标准", "极限");
+        _level.SelectedIndex = 2;
+        _volume.SetItems("不分卷", "100 MB", "700 MB（CD）", "1 GB", "2 GB", "4 GB");
+        _volume.SelectedIndex = 0;
+
+        _pwd = new Field(false);
+        _pwd.Box.PasswordChar = '●';
+        _pwd.Box.PlaceholderText = "留空不加密";
+
+        _browse = new FlatButton("浏览", null, FlatButton.Kind.Ghost, 76) { Height = 34 };
+        _browse.Click += (_, _) => Browse();
+
+        _cardOpt.Controls.AddRange(new Control[] { _format, _level, _volume, _pwd, _out, _browse });
+        _cardOpt.Resize += (_, _) => LayoutOpt();
+
+        // ===== 脚栏 =====
+        var foot = new Panel { Dock = DockStyle.Bottom, Height = 68, BackColor = Ui.P.Foot };
+        foot.Paint += (_, e) =>
+        {
+            using var pen = new Pen(Ui.P.Line);
+            e.Graphics.DrawLine(pen, 0, 0, foot.Width, 0);
         };
 
         _hint.AutoSize = false;
         _hint.Font = Ui.F(8.5f);
         _hint.ForeColor = Ui.Ink3;
-        _hint.SetBounds(19, 120, 600, 50);
-        _hint.Anchor = AnchorStyles.Left | AnchorStyles.Top;
 
-        opt.Controls.AddRange(new Control[] { lFmt, _format, lLvl, _level, lOut, _out, browse, lVol, _volume, lPwd, _pwd, pwdTip, _hint });
+        _bar.Height = 4;
+        _start = new FlatButton("开始压缩", null, FlatButton.Kind.Primary, 112) { Height = 34 };
+        _cancel = new FlatButton("取消", null, FlatButton.Kind.Ghost, 76) { Height = 34 };
+        foot.Controls.AddRange(new Control[] { _hint, _bar, _start, _cancel });
+        foot.Resize += (_, _) => LayoutFoot();
 
-        // 选项区宽度以容器实际宽度为准：直接用窗体宽度算出来的值会差一圈，
-        // 表现就是"存到"那一行跑到窗口外面去（浏览按钮被挤出可视区）。
-        void LayoutRow()
+        // 先加被填充的，再加固定边：Dock 是按 z 序反向占位的
+        var fillWrap = new Panel
         {
-            int right = opt.ClientSize.Width - 18;
-            browse.SetBounds(right - 72, 44, 72, 34);
-            _out.SetBounds(66, 44, Math.Max(160, browse.Left - 12 - 66), 34);
-            _hint.SetBounds(19, 120, Math.Max(200, right - 19), 50);
-            pwdTip.Left = Math.Min(pwdTip.Left, right - pwdTip.Width);
-        }
-        opt.SizeChanged += (_, _) => LayoutRow();
-        LayoutRow();
-
-        // ===== 底部 =====
-        var foot = new Panel { Dock = DockStyle.Bottom, Height = 62, BackColor = Ui.Soft };
-        foot.Paint += (_, e) =>
-        {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var pen = new Pen(Ui.Line);
-            e.Graphics.DrawLine(pen, 0, 0, foot.Width, 0);
-            Ui.FillRound(e.Graphics, new Rectangle(18, 48, foot.Width - 36, 4), 2, Color.FromArgb(0xE4, 0xE6, 0xEA));
+            Dock = DockStyle.Fill,
+            BackColor = Ui.P.Bg,
+            Padding = new Padding(0, 0, 0, 12)
         };
-
-        _bar.SetBounds(18, 48, Width - 36, 4);
-        _bar.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
-        // 不要设 Color.Transparent：这个进度条是自己画的，OnPaint 里已经用父容器的底色清过一遍
-
-        _start = new FlatButton("开始压缩", null, FlatButton.Kind.Primary, 104) { Height = 34 };
-        _start.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        _start.SetBounds(Width - 168, 8, 104, 34);
-        _cancel = new FlatButton("取消", null, FlatButton.Kind.Ghost, 72) { Height = 34 };
-        _cancel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        _cancel.SetBounds(Width - 68, 8, 72, 34);
-
-        foot.Controls.AddRange(new Control[] { _bar, _start, _cancel });
-
-        Controls.Add(listHost);
-        Controls.Add(tools);
-        Controls.Add(head);
-        Controls.Add(opt);
+        fillWrap.Controls.Add(_cardList);
+        Controls.Add(fillWrap);
+        Controls.Add(_cardOpt);
         Controls.Add(foot);
+        Controls.Add(head);
+
+        LayoutListHead();
+        LayoutOpt();
+        LayoutFoot();
 
         _start.Click += (_, _) => Start();
         _cancel.Click += (_, _) =>
@@ -219,11 +221,12 @@ public sealed class CreateForm : Form
             if (_running) { try { _cts?.Cancel(); } catch { } _hint.Text = "正在取消…"; }
             else DialogResult = DialogResult.Cancel;
         };
-        _format.SelectedIndexChanged += (_, _) => { SyncExtension(); SyncCapability(); };
-        btnFile.Click += (_, _) => AddFiles();
-        btnDir.Click += (_, _) => AddFolder();
-        btnDel.Click += (_, _) => RemoveSelected();
-        btnClear.Click += (_, _) => { _list.Items.Clear(); ResultPath = null; SyncHint(); };
+        _format.Changed += (_, _) => { SyncExtension(); SyncCapability(); };
+        _volume.Changed += (_, _) => SyncHint();
+        _btnFile.Click += (_, _) => AddFiles();
+        _btnDir.Click += (_, _) => AddFolder();
+        _btnDel.Click += (_, _) => RemoveSelected();
+        _btnClear.Click += (_, _) => { _list.Items.Clear(); ResultPath = null; SyncHint(); };
 
         DragEnter += (_, e) => { if (e.Data?.GetDataPresent(DataFormats.FileDrop) == true) e.Effect = DragDropEffects.Copy; };
         DragDrop += (_, e) =>
@@ -231,8 +234,80 @@ public sealed class CreateForm : Form
             if (e.Data?.GetData(DataFormats.FileDrop) is string[] paths) Add(paths);
         };
 
+        Shown += (_, _) =>
+        {
+            ApplyNativeTheme();
+            _list.Focus();
+            if (AutoStart) BeginInvoke(Start);
+        };
+
         if (initial != null) Add(initial);
         SyncHint();
+    }
+
+    private void LayoutListHead()
+    {
+        int right = _cardList.ClientSize.Width - 14;
+        int y = 12;
+        foreach (var b in new Control[] { _btnClear, _btnDel, _btnDir, _btnFile })
+        {
+            right -= b.Width;
+            b.SetBounds(right, y, b.Width, 32);
+            right -= 6;
+        }
+        int room = Math.Max(80, right - 14 - 24);
+        _listTitle.SetBounds(14, 16, room, 24);
+    }
+
+    private void LayoutOpt()
+    {
+        int w = _cardOpt.ClientSize.Width;
+        int right = w - 16;
+
+        _lblFmt.SetBounds(14, 16, 40, 34);
+        _format.SetBounds(58, 16, Math.Max(200, right - 58), 34);
+
+        _lblLvl.SetBounds(14, 60, 40, 34);
+        _level.SetBounds(58, 60, 220, 34);
+        _lblVol.SetBounds(296, 60, 40, 34);
+        _volume.SetBounds(332, 60, 148, 34);
+        _lblPwd.SetBounds(486, 60, 40, 34);
+        _pwd.SetBounds(530, 60, Math.Max(80, right - 530), 34);
+
+        _lblOut.SetBounds(14, 104, 40, 34);
+        int bw = 76;
+        _browse.SetBounds(right - bw, 104, bw, 34);
+        _out.SetBounds(58, 104, Math.Max(120, right - bw - 10 - 58), 34);
+    }
+
+    private void LayoutFoot()
+    {
+        var foot = _hint.Parent!;
+        int w = foot.ClientSize.Width;
+        const int gap = 8;
+        int bx = w - 20 - _cancel.Width - gap - _start.Width;
+        _start.SetBounds(bx, 8, _start.Width, 34);
+        _cancel.SetBounds(w - 20 - _cancel.Width, 8, _cancel.Width, 34);
+        _hint.SetBounds(2, 14, Math.Max(120, bx - 2 - 14), 20);
+        _bar.SetBounds(2, 56, w - 24, 4);
+    }
+
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
+    [System.Runtime.InteropServices.DllImport("uxtheme.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int SetWindowTheme(IntPtr hwnd, string? sub, string? id);
+
+    private void ApplyNativeTheme()
+    {
+        try
+        {
+            int on = Ui.IsDark ? 1 : 0;
+            DwmSetWindowAttribute(Handle, 20, ref on, sizeof(int));
+            if (_list.IsHandleCreated)
+                SetWindowTheme(_list.Handle, Ui.IsDark ? "DarkMode_Explorer" : "Explorer", null);
+        }
+        catch { }
     }
 
     // ===== 添加 =====
@@ -335,8 +410,10 @@ public sealed class CreateForm : Form
         if (!on)
         {
             _volume.SelectedIndex = 0;
-            _pwd.Text = "";
+            _pwd.Box.Text = "";
         }
+        _volume.Invalidate();
+        _pwd.Invalidate();
         SyncHint();
     }
 
@@ -369,13 +446,18 @@ public sealed class CreateForm : Form
 
     private void SyncHint()
     {
+        bool empty = _list.Items.Count == 0;
+        _list.Visible = !empty;
+        _listEmpty.Visible = empty;
         if (_running) return;
         int n = _list.Items.Count;
         long size = _list.Items.Cast<Item>().Sum(i => i.Size);
         _hint.Text = n == 0
             ? "还没加东西。把文件或文件夹拖进这个窗口也行。"
             : $"{n} 项 · 共 {Ui.Size(size)}" +
-              (EngineWrite ? "，密码留空就是不加密，选分卷会切成 .001/.002" : "，这个格式不支持加密和分卷");
+              (EngineWrite
+                  ? (_volume.SelectedIndex > 0 ? "，会切成 .001/.002 分卷" : "，密码留空就是不加密")
+                  : "，这个格式不支持加密和分卷");
     }
 
     private void DrawListItem(object? sender, DrawItemEventArgs e)
@@ -383,28 +465,30 @@ public sealed class CreateForm : Form
         if (e.Index < 0 || e.Index >= _list.Items.Count) return;
         var it = (Item)_list.Items[e.Index];
         var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
         bool sel = (e.State & DrawItemState.Selected) != 0;
 
-        using (var b = new SolidBrush(sel ? Ui.AccentSoft : Color.White)) g.FillRectangle(b, e.Bounds);
+        var row = new Rectangle(e.Bounds.X + 4, e.Bounds.Y + 2, e.Bounds.Width - 8, e.Bounds.Height - 4);
+        Ui.FillRound(g, row, 8, sel ? Ui.AccentSoft : Ui.P.Card);
+        if (sel) Ui.FillRound(g, new Rectangle(row.X + 3, row.Y + 8, 3, row.Height - 16), 2, Ui.Accent);
 
         int size = 16;
         var img = it.IsDir
             ? VectorIcons.Get("folder", size, VectorIcons.FolderColor)
             : VectorIcons.Get(VectorIcons.ForFile(it.Path).Icon, size, VectorIcons.ForFile(it.Path).Color);
-        g.DrawImage(img, e.Bounds.X + 12, e.Bounds.Y + (e.Bounds.Height - size) / 2, size, size);
+        g.DrawImage(img, row.X + 12, row.Y + (row.Height - size) / 2, size, size);
 
-        int textX = e.Bounds.X + 36;
-        string name = it.IsDir ? it.Path : it.Path;
-        var nameRect = new Rectangle(textX, e.Bounds.Y, Math.Max(60, e.Bounds.Width - 300), e.Bounds.Height);
-        TextRenderer.DrawText(g, name, Ui.F(9f), nameRect, sel ? Ui.Accent : Ui.Ink,
+        int textX = row.X + 36;
+        var nameRect = new Rectangle(textX, row.Y, Math.Max(60, row.Width - 300), row.Height);
+        TextRenderer.DrawText(g, it.Path, Ui.F(9f), nameRect, sel ? Ui.Accent : Ui.Ink,
             TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-        var noteRect = new Rectangle(e.Bounds.Right - 250, e.Bounds.Y, 238, e.Bounds.Height);
+        var noteRect = new Rectangle(row.Right - 246, row.Y, 236, row.Height);
         TextRenderer.DrawText(g, it.Note, Ui.F(8.5f), noteRect, Ui.Ink3,
             TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-        using (var pen = new Pen(Color.FromArgb(0xF5, 0xF6, 0xF8)))
-            g.DrawLine(pen, e.Bounds.X + 8, e.Bounds.Bottom - 1, e.Bounds.Right - 8, e.Bounds.Bottom - 1);
+        using var pen = new Pen(Ui.P.Line2);
+        g.DrawLine(pen, row.X + 10, e.Bounds.Bottom - 1, row.Right - 10, e.Bounds.Bottom - 1);
     }
 
     private void Start()
@@ -443,7 +527,7 @@ public sealed class CreateForm : Form
                 5 => 4L * 1024 * 1024 * 1024,
                 _ => 0L
             };
-            string? pwd = _pwd.Text.Length > 0 ? _pwd.Text : null;
+            string? pwd = _pwd.Box.Text.Length > 0 ? _pwd.Box.Text : null;
             if (pwd != null && pwd.Length < 4)
             {
                 MessageBox.Show(this, "密码太短了，至少四个字符。", "Quiddre Unzip");
