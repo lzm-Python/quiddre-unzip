@@ -63,6 +63,18 @@ public sealed class CreateForm : Form
         set => _format.SelectedIndex = value;
     }
 
+    /// <summary>给自动化验证用：填密码。必须在 FmtIndex 之后设，否则会被 SyncCapability 清掉。</summary>
+    internal string Pwd
+    {
+        set => _pwd.Box.Text = value ?? "";
+    }
+
+    /// <summary>给自动化验证用：分卷段（0 不分卷 / 1 100 MB / 2 700 MB / 3 1 GB / 4 2 GB / 5 4 GB）。</summary>
+    internal int VolIndex
+    {
+        set => _volume.SelectedIndex = value;
+    }
+
     public CreateForm() : this(null) { }
 
     public CreateForm(IEnumerable<string>? initial)
