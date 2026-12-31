@@ -32,7 +32,11 @@
 
 - 四张真机截图：`assets\ui-175-create-light.png`（720×764）、`ui-175-create-dark.png`、`ui-175-about-light.png`（576×559）、`ui-175-about-dark.png`；
 - 端到端压缩：`--panel create --autostart --fmt 0` 把两个文本文件压成 `a.zip`，7z 列出两条目、大小 13 与 20,893 B 与源文件一致；`--fmt 2` 出 `a.tar.gz`，gzip 内为 23,552 B 的 tar；
-- 没验的：拖拽入窗、7Z 的密码与分卷（要手工在界面里填，只在代码路径上核对过）、GZ 只允许单文件的拦截提示；主窗口的 27 样本解压回归归属 1.7.4，这版没再跑。
+- 加密：`--fmt 5 --pwd abc12345` 压出 `a.7z`（1,101 B）。7z t 带正确密码 `Everything is Ok`、2 files 20,906 B；不带密码与错误密码都是 `Sub items Errors: 2`，说明密码真的写进去了，不是界面上填了没生效；
+- 分卷：`--fmt 0 --vol 1` 把 120 MB 随机文件（125,829,120 B）切成 `big.zip.001` 104,857,600 B 与 `big.zip.002` 20,971,668 B，7z t 读第一卷报 `Everything is Ok`、Physical Size 125,829,268 B；
+- GZ 单文件约束：`--fmt 4` 加两个文件，弹提示后进程停在弹窗上，工作目录里没有任何 `.gz` 产物，拦截有效；
+- 为能自动填密码与分卷，`CreateForm` 又追加了 `--pwd` 与 `--vol` 两个隐藏钩子（和 `--fmt` 一起只在 `--panel create` 分支生效）；
+- 仍未验：真实拖放（OLE 拖拽要人工从资源管理器拖进窗口，代码上 `DragEnter`／`DragDrop` 已绑到 `Add(paths)`）；主窗口的 27 样本解压回归归属 1.7.4，这版没再跑。
 
 ## 1.7.4 变更
 
