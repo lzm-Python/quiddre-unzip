@@ -16,9 +16,30 @@
     {
       "File": "cpk/layla-itoc-only.cpk",
       "Format": "CriWare CPK 资源包",
-      "Items": [],
+      "Items": [
+        {
+          "Path": "FILE_0001",
+          "Size": 204800,
+          "Md5": "C522C1DB31CC1F90B5D21992FD30E2AB"
+        },
+        {
+          "Path": "FILE_0002",
+          "Size": 88424,
+          "Md5": "018B59CDA4F10BF4B9BEF14E2F93B764"
+        },
+        {
+          "Path": "FILE_0003",
+          "Size": 30720,
+          "Md5": "EC3D594E50794AC096CE1373B204CCD3"
+        },
+        {
+          "Path": "FILE_0004",
+          "Size": 276,
+          "Md5": "C26C31D49689EF5990F63EB7F1A2A7B1"
+        }
+      ],
       "Failed": 0,
-      "Error": "打不开：可能是很少见的压缩方式，或者文件在传输中坏了一点。  换个来源重新下一份；如果别的软件能打开，把那个软件的名字告诉我，我再对着它补。  详情：识别为 CriWare CPK 资源包；专用解码：这个 CPK 没有 TOC（可能是只有一层的旧包），暂不支持"
+      "Error": null
     },
     {
       "File": "cpk/layla-named.cpk",
@@ -27,12 +48,12 @@
         {
           "Path": "bgm/zeros.dat",
           "Size": 204800,
-          "Md5": "missing"
+          "Md5": "C522C1DB31CC1F90B5D21992FD30E2AB"
         },
         {
           "Path": "text/说明.txt",
           "Size": 88424,
-          "Md5": "missing"
+          "Md5": "018B59CDA4F10BF4B9BEF14E2F93B764"
         },
         {
           "Path": "raw/noise.bin",
@@ -42,18 +63,39 @@
         {
           "Path": "tiny/三字节.txt",
           "Size": 276,
-          "Md5": "missing"
+          "Md5": "C26C31D49689EF5990F63EB7F1A2A7B1"
         }
       ],
-      "Failed": 3,
+      "Failed": 0,
       "Error": null
     },
     {
       "File": "cpk/layla-noname-toc.cpk",
       "Format": "CriWare CPK 资源包",
-      "Items": [],
+      "Items": [
+        {
+          "Path": "FILE_0001",
+          "Size": 204800,
+          "Md5": "C522C1DB31CC1F90B5D21992FD30E2AB"
+        },
+        {
+          "Path": "FILE_0002",
+          "Size": 88424,
+          "Md5": "018B59CDA4F10BF4B9BEF14E2F93B764"
+        },
+        {
+          "Path": "FILE_0003",
+          "Size": 30720,
+          "Md5": "EC3D594E50794AC096CE1373B204CCD3"
+        },
+        {
+          "Path": "FILE_0004",
+          "Size": 276,
+          "Md5": "C26C31D49689EF5990F63EB7F1A2A7B1"
+        }
+      ],
       "Failed": 0,
-      "Error": "打不开：可能是很少见的压缩方式，或者文件在传输中坏了一点。  换个来源重新下一份；如果别的软件能打开，把那个软件的名字告诉我，我再对着它补。  详情：识别为 CriWare CPK 资源包；专用解码：CPK 的 TOC 里没有读到任何文件条目"
+      "Error": null
     },
     {
       "File": "cpk/real-cpk-content-relative-masked.cpk",
