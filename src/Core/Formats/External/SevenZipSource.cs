@@ -32,7 +32,20 @@ public sealed class SevenZipSource : IArchiveSource
         _password = password;
     }
 
+    /// <summary>
+    /// 随包内核的文件名。Windows 上是 7z.exe；Linux / macOS 上用 7zz（7-Zip 官方为 Unix 出的独立二进制）。
+    /// 报错文案里引用的就是这个，别再写死 7z.exe。
+    /// </summary>
+    public static string EngineFileName => OperatingSystem.IsWindows() ? "7z.exe" : "7zz";
+
     public static string? FindEngine()
+    {
+        if (OperatingSystem.IsWindows())
+            return FindEngineWindows();
+        return FindEngineUnix();
+    }
+
+    private static string? FindEngineWindows()
     {
         string local = Path.Combine(AppContext.BaseDirectory, "7z.exe");
         if (File.Exists(local)) return local;
@@ -60,11 +73,96 @@ public sealed class SevenZipSource : IArchiveSource
         return null;
     }
 
+    /// <summary>
+    /// Linux / macOS 的查找顺序：先看程序自己目录（随包内核最优先，行为就跟 Windows 一致），
+    /// 再看 AppImage 的 APPDIR、Flatpak 的 /app，最后才看系统装的 p7zip / 7zz。
+    /// 7zz 是官方静态二进制，7zzs 是同一份的全静态版，7z / 7za 是发行版 p7zip 装的名字。
+    /// </summary>
+    private static string? FindEngineUnix()
+    {
+        string[] names = { "7zz", "7zzs", "7z", "7za" };
+
+        var dirs = new List<string>
+        {
+            AppContext.BaseDirectory,
+            Path.Combine(AppContext.BaseDirectory, "tools")
+        };
+
+        string? appImage = Environment.GetEnvironmentVariable("APPDIR");
+        if (!string.IsNullOrEmpty(appImage))
+        {
+            dirs.Add(Path.Combine(appImage, "usr", "bin"));
+            dirs.Add(Path.Combine(appImage, "usr", "lib"));
+            dirs.Add(Path.Combine(appImage, "usr", "lib", "quiddre"));
+        }
+
+        // Flatpak 运行时把随包的东西装在 /app 下
+        dirs.Add("/app/bin");
+        dirs.Add("/app/lib");
+        dirs.Add("/app/share/quiddre");
+
+        foreach (var dir in dirs)
+        {
+            foreach (var name in names)
+            {
+                string p = Path.Combine(dir, name);
+                if (Usable(p)) return p;
+            }
+        }
+
+        foreach (var p in new[]
+                 {
+                     "/usr/bin/7zz", "/usr/bin/7z", "/usr/bin/7za",
+                     "/usr/local/bin/7zz", "/usr/local/bin/7z",
+                     "/usr/lib/p7zip/7z", "/usr/libexec/p7zip/7z",
+                     "/opt/7zip/7zz", "/snap/bin/7z"
+                 })
+            if (Usable(p)) return p;
+
+        // 兜底走一遍 PATH
+        string? pathVar = Environment.GetEnvironmentVariable("PATH");
+        if (!string.IsNullOrEmpty(pathVar))
+        {
+            foreach (var dir in pathVar.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+            {
+                foreach (var name in names)
+                {
+                    string p = Path.Combine(dir, name);
+                    if (Usable(p)) return p;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// 存在且能跑。随包放进来的内核常常丢掉可执行位（解压、拷贝、打包都容易丢），
+    /// 这里顺手补一次；补不上（只读挂载）就判为不可用，让它继续往下找。
+    /// </summary>
+    private static bool Usable(string path)
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows()) return File.Exists(path);   // 只在 Unix 路径上调用，这里纯属给分析器一个交代
+            if (!File.Exists(path)) return false;
+            var mode = File.GetUnixFileMode(path);
+            const UnixFileMode need = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
+            if ((mode & need) == need) return true;
+            File.SetUnixFileMode(path, mode | need);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public static SevenZipSource Open(string path, string? password = null)
     {
         string? exe = FindEngine();
         if (exe == null)
-            throw new InvalidOperationException("这个格式需要 7-Zip 内核（7z.exe），当前没有找到。");
+            throw new InvalidOperationException("这个格式需要 7-Zip 内核（" + EngineFileName + "），当前没有找到。");
 
         var fmt = FormatDb.ByExt(path);
         var src = new SevenZipSource(exe, path, fmt?.Name ?? "压缩包", password);

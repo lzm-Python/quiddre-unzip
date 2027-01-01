@@ -110,7 +110,7 @@ public static class ArchiveOpener
         if (engine == null)
         {
             attempts.Add(new OpenDiagnosis.Attempt("7-Zip 内核",
-                new InvalidOperationException("没找到随包的 7z.exe")));
+                new InvalidOperationException("没找到随包的 " + Formats.External.SevenZipSource.EngineFileName)));
         }
         else
         {

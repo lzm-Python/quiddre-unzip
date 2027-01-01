@@ -370,7 +370,8 @@ public static class LzmaUtil
     {
         if (src.Length < 6) throw new InvalidDataException("LZMA 块太短");
         string? exe = Formats.External.SevenZipSource.FindEngine()
-                      ?? throw new InvalidDataException("LZMA 块要用 7-Zip 内核，当前没找到 7z.exe");
+                      ?? throw new InvalidDataException("LZMA 块要用 7-Zip 内核，当前没找到 " +
+                                                        Formats.External.SevenZipSource.EngineFileName);
 
         string tmp = Path.Combine(Path.GetTempPath(), "quiddre-lzma-" + Guid.NewGuid().ToString("N") + ".lzma");
         try

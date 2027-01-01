@@ -46,12 +46,14 @@ public static class OpenDiagnosis
                 "要里面的东西，得用官方的解包工具先解开，再拿解出来的文件给我。\n\n详情：" + detail, detail, attempts);
         }
 
-        // 缺 7z 内核（只有"找不到 7z.exe"才算，别把"7z 也读不了"混进来）
-        if (attempts.Any(a => a.Error.Message.Contains("7z.exe") &&
+        // 缺 7z 内核（只有"找不到内核"才算，别把"7z 也读不了"混进来）
+        // 内核名各平台不同（Windows 是 7z.exe，Linux 是 7zz），所以按"7-Zip 内核 + 没找到"两段来认
+        if (attempts.Any(a => a.Error.Message.Contains("7-Zip 内核") &&
                               (a.Error.Message.Contains("没有找到") || a.Error.Message.Contains("没找到"))))
         {
             return new ArchiveOpenException(OpenFailReason.EngineMissing,
-                "这个格式要用随包的 7-Zip 内核来解，但现在没找到 7z.exe。\n\n" +
+                "这个格式要用随包的 7-Zip 内核来解，但现在没找到 " +
+                Formats.External.SevenZipSource.EngineFileName + "。\n\n" +
                 "把 tools 文件夹和程序放在一起，或者重装一次就带回来了。\n\n详情：" + detail, detail, attempts);
         }
 

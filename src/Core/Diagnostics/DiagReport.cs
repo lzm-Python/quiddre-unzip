@@ -205,7 +205,9 @@ public static class DiagReport
         try
         {
             string? exe = Formats.External.SevenZipSource.FindEngine();
-            if (exe == null) sb.AppendLine("7-Zip 内核：没找到（随包的 7z.exe 不在程序目录）");
+            if (exe == null)
+                sb.AppendLine("7-Zip 内核：没找到（随包的 " +
+                              Formats.External.SevenZipSource.EngineFileName + " 不在程序目录）");
             else
             {
                 sb.AppendLine("7-Zip 内核：" + exe + "（" + Human(new FileInfo(exe).Length) + "）");

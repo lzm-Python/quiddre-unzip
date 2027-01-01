@@ -22,7 +22,8 @@ public static class SevenZipCreate
     {
         string? exe = SevenZipSource.FindEngine();
         if (exe == null)
-            throw new InvalidOperationException("写这个包要用随包的 7z.exe，现在没找到。把 tools 文件夹和程序放在一起就行。");
+            throw new InvalidOperationException("写这个包要用随包的 7-Zip 内核（" +
+                SevenZipSource.EngineFileName + "），现在没找到。把 tools 文件夹和程序放在一起就行。");
 
         string? baseDir = CommonBase(items);
         if (baseDir == null)
