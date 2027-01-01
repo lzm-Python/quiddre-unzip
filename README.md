@@ -22,6 +22,15 @@
 
 拖放本身没能自动验：这台机器上注入鼠标点击会被前台的豆包窗口抢走（注入按下后 `GetAsyncKeyState` 读到了 32768，说明按键进了系统，但 `MouseDown` 与 `DragEnter` 都没到测试窗口），`DoDragDrop` 的按住状态维持不住。所以这一版是"按 WinForms 的常规做法把 drop target 铺满整窗"，真机拖一次是最终判据。
 
+### 加密与分卷的组合
+
+1.7.5 只分别验过"加密"和"分卷"，两者叠加没试过——分卷写入时密码要落到每一卷的每个头里，容易只写第一卷。这次补上（源都是 125,829,120 B 的随机文件）：
+
+- 7Z：`--fmt 5 --pwd abc12345 --vol 1` 切出 `big.7z.001` 104,857,600 B 与 `big.7z.002` 20,979,466 B，`7z t` 读首卷带密码 `Everything is Ok`／125,829,120 B，不带密码 `Sub items Errors: 1`，耗时 13.4 秒；
+- ZIP（AES-256）：`--fmt 0 --pwd abc12345 --vol 1` 切出 `big.zip.001` 104,857,600 B 与 `big.zip.002` 20,971,718 B，带密码 `Everything is Ok`／Physical Size 125,829,318 B，不带密码报错，耗时 5.2 秒。
+
+两种都说明密码写进了卷，不是只写第一卷。
+
 ### 全格式回归
 
 `tools/regress.ps1 -Build` 把 `testdata` 里 27 个样本全开一遍、解一遍、算 MD5：26 个 ok，只有 `pak/real-ue425-v11-encrypted.pak` 失败，这是预期的——它的索引加密，要密钥才能开。
