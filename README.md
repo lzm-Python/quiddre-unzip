@@ -402,7 +402,7 @@ StuffIt 的解码器有版权限制（XADMaster 是 LGPL、约一千六百行 Ob
 - 容器：魔数 `QUP1` + 块表 + 文件表。文件数据按 4 MB 切块，块表里写明每块的原始大小、压缩后大小、压缩方式、CRC32；文件表记录名字、所在块、块内偏移、大小、CRC32。文件表位置可由块表算出，不用额外指针，能随机访问
 - 压缩：DEFLATE（`method=1`）。压完不比原样小就退化成原样存（`method=0`），不会越压越大
 - 为什么不全自研算法：DEFLATE 是 RFC 1951 标准，任何平台都自带 zlib，别的系统拿这个包不用移植解码器。以后想换算法，加一个 `method` 号就行
-- 一套格式两个实现：`docs/qup.js`（网页版，自己写的 LZ77 + 动态 Huffman 编码器）与 `src/Core/Formats/QuP/QuPFormat.cs`（桌面版，走 .NET 的 DeflateStream）。两边互相读对方的包，测过
+- 一套格式两个实现：`docs/index.html`（网页版，同一个文件里自己写的 LZ77 + 动态 Huffman 编码器）与 `src/Core/Formats/QuP/QuPFormat.cs`（桌面版，走 .NET 的 DeflateStream）。两边互相读对方的包，测过
 - 什么都能压：不限扩展名，图片、视频、EXE、别的压缩包都能进包；压不动的自动退化成原样存，不会越压越大；空目录也留得住
 - 文件夹直接压：把文件夹拖进主窗口会直接弹出新建压缩包并预填，不需要先在窗口里找"添加文件夹"；ZIP 里同样写目录条目，别的解压软件也认
 - 压缩级别对 QUP 也生效：选"仅存储"就完全不压，选"极限"用最大努力
@@ -459,9 +459,9 @@ https://lzm-python.github.io/quiddre-unzip/
 - 拖进 ZIP / APK / JAR / DOCX / XLSX / PPTX / EPUB / QUP，左侧出树，右侧预览
 - 文本直接看，UTF-8 与 GBK 自动识别；图片、PDF、音频、视频就地打开；其余给十六进制
 - 单个文件可保存，也可以一次性打包成新 ZIP 下载
-- 零依赖：`docs/zip.js` 里自己实现的 INFLATE，`docs/qup.js` 里自己实现的 DEFLATE 编码器，没有引 fflate、JSZip 之类
+- 零依赖：INFLATE 解码、只存储 ZIP 打包、QUP 的 DEFLATE 编码器全部写在 `docs/index.html` 这一个文件里，没有引 fflate、JSZip 之类，也没有第二个 `.js`
 
-网页版只处理 ZIP 结构与 QUP，加密包、RAR、7Z 不做——那部分留给桌面版。
+网页版处理 ZIP（含 ZIP64、GBK 文件名、Zstd 条目）、TAR、TAR.GZ、GZ 与 QUP；7Z、RAR、XZ、BZ2、加密包和游戏资源包（PAK/CPK/PSARC/XP3）不做——那部分留给桌面版。
 
 ## 界面
 
@@ -505,6 +505,8 @@ git push
 src/Core          解压引擎、格式识别、APK 解析、MPQ/ZOO 读取
 src/App           WinForms 界面
 src/Probe         控制台自测
+web/index.html    网页版源码，单文件
+docs/             网页版发布物，Pages 从这里的 index.html 出站（从 web/ 覆盖过来）
 tools/            构建时生成，放 7z.exe / 7z.dll（不入库）
 ```
 
