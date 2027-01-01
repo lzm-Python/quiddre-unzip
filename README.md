@@ -22,6 +22,18 @@
 
 拖放本身没能自动验：这台机器上注入鼠标点击会被前台的豆包窗口抢走（注入按下后 `GetAsyncKeyState` 读到了 32768，说明按键进了系统，但 `MouseDown` 与 `DragEnter` 都没到测试窗口），`DoDragDrop` 的按住状态维持不住。所以这一版是"按 WinForms 的常规做法把 drop target 铺满整窗"，真机拖一次是最终判据。
 
+### 全格式回归
+
+`tools/regress.ps1 -Build` 把 `testdata` 里 27 个样本全开一遍、解一遍、算 MD5：26 个 ok，只有 `pak/real-ue425-v11-encrypted.pak` 失败，这是预期的——它的索引加密，要密钥才能开。
+
+顺带发现基线记录太旧（还是 1.7.1 之前那份）：
+
+- `cpk/layla-named.cpk` 里 `bgm/zeros.dat`、`text/说明.txt`、`tiny/三字节.txt` 三条，基线只有大小、MD5 是 missing，现在都算出了值；
+- `cpk/layla-itoc-only.cpk` 基线记的是"这个 CPK 没有 TOC，暂不支持"，现在能打开、条目 4；
+- `cpk/layla-noname-toc.cpk` 基线记的是"TOC 里没有读到任何文件条目"，现在能打开、条目 4。
+
+逐条看过，这三处都是变好不是变坏，于是把基线刷新到当前状态（`testdata/baseline.json` 13,939 B），再跑一遍是"全部与基线一致"、退出码 0。
+
 ## 1.7.5 变更
 
 这一版把 1.7.4 漏下的两个小窗口补上：`新建压缩包` 与 `关于`。压缩、解压、网页版一行没改。
