@@ -240,11 +240,8 @@ public sealed class CreateForm : Form
         _btnDel.Click += (_, _) => RemoveSelected();
         _btnClear.Click += (_, _) => { _list.Items.Clear(); ResultPath = null; SyncHint(); };
 
-        DragEnter += (_, e) => { if (e.Data?.GetDataPresent(DataFormats.FileDrop) == true) e.Effect = DragDropEffects.Copy; };
-        DragDrop += (_, e) =>
-        {
-            if (e.Data?.GetData(DataFormats.FileDrop) is string[] paths) Add(paths);
-        };
+        DragEnter += OnDragEnterAny;
+        DragDrop += OnDragDropAny;
 
         Shown += (_, _) =>
         {
@@ -254,7 +251,34 @@ public sealed class CreateForm : Form
         };
 
         if (initial != null) Add(initial);
+        WireDrop(this);
         SyncHint();
+    }
+
+    // 卡片、清单、胶囊按钮这些子控件会盖住窗体，OLE 拖放命中子控件时窗体收不到 DragDrop，
+    // 所以把同一个处理挂到整棵子控件树上，窗口里任何位置都能接住文件。
+    private void WireDrop(Control root)
+    {
+        foreach (Control c in root.Controls)
+        {
+            // 输入框保持自己的文本拖放，不接管
+            if (c is TextBoxBase) continue;
+            c.AllowDrop = true;
+            c.DragEnter += OnDragEnterAny;
+            c.DragDrop += OnDragDropAny;
+            WireDrop(c);
+        }
+    }
+
+    private static void OnDragEnterAny(object? sender, DragEventArgs e)
+    {
+        if (e.Data?.GetDataPresent(DataFormats.FileDrop) == true) e.Effect = DragDropEffects.Copy;
+    }
+
+    private void OnDragDropAny(object? sender, DragEventArgs e)
+    {
+        if (e.Data?.GetData(DataFormats.FileDrop) is string[] paths) Add(paths);
+        Activate();
     }
 
     private void LayoutListHead()
