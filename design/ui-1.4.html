@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiddre Unzip 1.4 · 界面设计稿</title>
+<style>
+  :root{
+    --ink:#14161a; --ink2:#5a616b; --ink3:#8a929d;
+    --line:#e6e8ec; --line2:#eef0f3;
+    --bg:#f2f3f6; --win:#ffffff; --soft:#fafafb;
+    --accent:#5b5bd6; --accent2:#4646c4; --accentsoft:#eeeefb;
+    --ok:#1f9d6b; --warn:#d97706;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:
+      radial-gradient(1200px 600px at 12% -10%, #e8e9f7 0%, rgba(232,233,247,0) 60%),
+      radial-gradient(900px 500px at 100% 0%, #e6f2f0 0%, rgba(230,242,240,0) 55%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"Microsoft YaHei UI","Microsoft YaHei",-apple-system,"Segoe UI",Roboto,sans-serif;
+    font-size:14px; line-height:1.6;
+    padding:28px 24px 56px;
+  }
+  .page{max-width:1060px;margin:0 auto}
+
+  /* ===== 页头 ===== */
+  .pagehead{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:22px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand .mark{
+    width:40px;height:40px;border-radius:11px;flex:0 0 40px;
+    background:linear-gradient(150deg,#6d6de8,#4646c4);
+    display:flex;align-items:center;justify-content:center;
+    color:#fff;font-weight:700;font-size:20px;letter-spacing:-.5px;
+    box-shadow:0 6px 16px rgba(91,91,214,.28);
+  }
+  .brand h1{font-size:17px;font-weight:600;letter-spacing:.2px}
+  .brand p{font-size:12px;color:var(--ink3);margin-top:1px}
+
+  .tabs{display:flex;gap:4px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:4px}
+  .tab{
+    border:0;background:transparent;font:inherit;font-size:13px;color:var(--ink2);
+    padding:7px 14px;border-radius:7px;cursor:pointer;transition:.15s;
+  }
+  .tab:hover{background:#f4f5f8;color:var(--ink)}
+  .tab.active{background:var(--ink);color:#fff}
+
+  /* ===== 舞台 ===== */
+  .stage{position:relative;display:flex;justify-content:center;align-items:flex-start;min-height:660px}
+
+  .win{
+    width:920px;background:var(--win);border-radius:var(--radius);
+    border:1px solid #dde0e6;
+    box-shadow:0 1px 2px rgba(20,22,26,.05),0 18px 50px -12px rgba(20,22,26,.18);
+    overflow:hidden;display:none;flex-direction:column;
+    font-size:13px;
+  }
+  .win.show{display:flex;animation:in .22s ease-out}
+  @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  /* 标题栏 */
+  .titlebar{height:40px;display:flex;align-items:center;gap:8px;padding-left:12px;border-bottom:1px solid var(--line2);background:#fff}
+  .titlebar .ic{width:17px;height:17px;flex:0 0 17px}
+  .titlebar .title{font-size:12.5px;color:var(--ink2);letter-spacing:.2px}
+  .titlebar .dot{width:4px;height:4px;border-radius:50%;background:#d5d9e0;margin:0 2px}
+  .wbtns{margin-left:auto;display:flex;height:100%}
+  .wb{width:46px;height:100%;display:flex;align-items:center;justify-content:center;color:#5f6673;font-size:12px;cursor:default}
+  .wb:hover{background:#eef0f3}
+  .wb.close:hover{background:#e81123;color:#fff}
+
+  /* 工具栏 */
+  .toolbar{height:56px;display:flex;align-items:center;gap:4px;padding:0 12px;border-bottom:1px solid var(--line2)}
+  .btn{
+    height:34px;display:inline-flex;align-items:center;gap:7px;
+    padding:0 12px;border-radius:8px;border:1px solid transparent;background:transparent;
+    font:inherit;font-size:13px;color:var(--ink2);cursor:pointer;white-space:nowrap;
+  }
+  .btn svg{width:18px;height:18px;flex:0 0 18px}
+  .btn:hover{background:#f4f5f8;color:var(--ink)}
+  .btn.primary{background:var(--accent);color:#fff;box-shadow:0 1px 2px rgba(70,70,196,.35)}
+  .btn.primary:hover{background:var(--accent2);color:#fff}
+  .btn.soft{background:var(--accentsoft);color:var(--accent);border-color:#dedef8}
+  .btn.soft:hover{background:#e5e5fa}
+  .btn[disabled]{opacity:.38;cursor:default;background:transparent}
+  .tool-sep{width:1px;height:22px;background:var(--line);margin:0 8px}
+  .spacer{flex:1}
+
+  /* 主体 */
+  .body{flex:1;display:flex;flex-direction:column;min-height:0}
+  .win.tall .body{height:520px}
+
+  /* 空状态 */
+  .dropzone{
+    margin:26px;flex:1;border:1.5px dashed #d3d7df;border-radius:14px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:0;background:
+      linear-gradient(#fff,#fff) padding-box,
+      repeating-linear-gradient(45deg,#fbfbfd 0 10px,#fff 10px 20px);
+    min-height:360px;
+  }
+  .dz-ic{
+    width:64px;height:64px;border-radius:18px;background:var(--accentsoft);
+    display:flex;align-items:center;justify-content:center;color:var(--accent);
+    margin-bottom:16px;
+  }
+  .dz-ic svg{width:30px;height:30px}
+  .dropzone h2{font-size:16px;font-weight:600;letter-spacing:.2px}
+  .dropzone p{font-size:12.5px;color:var(--ink3);margin-top:7px;text-align:center;max-width:430px}
+  .dz-actions{display:flex;gap:10px;margin-top:20px}
+  .dz-actions .btn{height:36px;border:1px solid var(--line);background:#fff}
+  .dz-actions .btn.primary{border-color:transparent;background:var(--accent)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:26px;max-width:520px}
+  .chip{font-size:11px;color:var(--ink3);border:1px solid var(--line);border-radius:5px;padding:2px 7px;background:#fff}
+
+  /* 信息条 */
+  .info{height:54px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--soft);border-bottom:1px solid var(--line)}
+  .badge{font-size:10.5px;font-weight:600;letter-spacing:.6px;color:var(--accent);background:var(--accentsoft);border:1px solid #e0e0f9;border-radius:5px;padding:2px 6px}
+  .fname{font-size:13.5px;font-weight:600;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .meta{font-size:12px;color:var(--ink3)}
+  .vsep{width:1px;height:16px;background:#e2e5ea}
+
+  /* 列表 */
+  .list{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  .lhead{display:grid;grid-template-columns:1fr 120px 110px 150px;align-items:center;height:32px;padding:0 16px;border-bottom:1px solid var(--line);font-size:11.5px;color:var(--ink3)}
+  .lhead span:not(.c-name){text-align:right}
+  .lrows{overflow:hidden;flex:1}
+  .lrow{display:grid;grid-template-columns:1fr 120px 110px 150px;align-items:center;height:32px;padding:0 16px;border-bottom:1px solid #f4f5f7}
+  .lrow:hover{background:#f7f8fa}
+  .lrow.sel{background:var(--accentsoft)}
+  .lrow.sel .c-name{color:var(--accent)}
+  .c-name{display:flex;align-items:center;gap:8px;font-size:12.5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .c-name svg{width:15px;height:15px;flex:0 0 15px}
+  .c-size,.c-comp,.c-time{font-size:12px;color:var(--ink2);text-align:right;font-variant-numeric:tabular-nums}
+  .c-comp{color:var(--ink3)}
+  .c-time{color:var(--ink3)}
+  .lrow.dir .c-name{color:var(--ink)}
+  .indent1{padding-left:18px}
+  .indent2{padding-left:40px}
+
+  /* 状态栏 */
+  .statusbar{height:32px;display:flex;align-items:center;gap:14px;padding:0 16px;border-top:1px solid var(--line);background:var(--soft);font-size:12px;color:var(--ink3)}
+  .track{width:150px;height:4px;border-radius:2px;background:#e4e6ea;overflow:hidden}
+  .fill{display:block;height:100%;background:var(--accent);border-radius:2px}
+  .pct{font-variant-numeric:tabular-nums;color:var(--ink2);min-width:32px;text-align:right}
+  .sbtn{font-size:12px;color:var(--accent);cursor:default}
+
+  /* 新建压缩包窗口 */
+  .win.create{width:620px}
+  .cbody{padding:16px;display:flex;flex-direction:column;gap:14px}
+  .clistwrap{border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+  .cbar{height:38px;display:flex;align-items:center;gap:6px;padding:0 8px;background:var(--soft);border-bottom:1px solid var(--line2)}
+  .cbar .btn{height:28px;font-size:12px;padding:0 9px}
+  .cbar .btn svg{width:15px;height:15px;flex:0 0 15px}
+  .clist{height:176px;overflow:hidden}
+  .crow{display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;font-size:12.5px;border-bottom:1px solid #f5f6f8}
+  .crow:hover{background:#f7f8fa}
+  .crow svg{width:15px;height:15px;flex:0 0 15px;color:var(--ink3)}
+  .crow .n{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .crow .s{font-size:11.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
+  .empty-list{height:176px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--ink3);font-size:12.5px}
+  .form{display:grid;grid-template-columns:72px 1fr 72px 1fr;gap:10px 12px;align-items:center}
+  .form label{font-size:12.5px;color:var(--ink2)}
+  .field{
+    height:34px;border:1px solid var(--line);border-radius:8px;background:#fff;
+    display:flex;align-items:center;padding:0 10px;gap:8px;font-size:12.5px;color:var(--ink);
+    overflow:hidden;
+  }
+  .field span.v{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .field .chev{width:14px;height:14px;color:var(--ink3);flex:0 0 14px}
+  .field.path{grid-column:span 3}
+  .field.path span.v{color:var(--ink2);font-size:12px}
+  .hint{font-size:11.5px;color:var(--ink3);grid-column:1/-1;display:flex;gap:6px;align-items:center}
+  .hint b{color:var(--ink2);font-weight:600}
+  .cfoot{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line2);background:var(--soft)}
+  .cfoot .note{font-size:11.5px;color:var(--ink3);flex:1}
+
+  /* ===== 规格说明 ===== */
+  .spec{margin-top:40px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .card h3{font-size:13px;font-weight:600;margin-bottom:10px;letter-spacing:.2px}
+  .card ul{list-style:none;display:flex;flex-direction:column;gap:6px}
+  .card li{font-size:12.5px;color:var(--ink2);display:flex;gap:8px;align-items:flex-start}
+  .card li::before{content:"";width:4px;height:4px;border-radius:50%;background:#c9cdd5;margin-top:8px;flex:0 0 4px}
+  .swatches{display:flex;gap:10px;margin-top:4px}
+  .sw{flex:1}
+  .sw i{display:block;height:34px;border-radius:7px;border:1px solid rgba(0,0,0,.06)}
+  .sw em{display:block;font-size:10.5px;color:var(--ink3);font-style:normal;margin-top:5px;letter-spacing:.2px}
+  .footnote{margin-top:22px;font-size:12px;color:var(--ink3);text-align:center}
+  @media(max-width:900px){
+    .spec{grid-template-columns:1fr}
+    .win{width:100%}
+    .lhead,.lrow{grid-template-columns:1fr 80px 120px}
+    .c-comp{display:none}
+    .stage{min-height:auto}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="pagehead">
+    <div class="brand">
+      <div class="mark">Q</div>
+      <div>
+        <h1>Quiddre Unzip 1.4</h1>
+        <p>桌面端界面设计稿 · 可交互预览</p>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-view="empty"><span>空状态</span></button>
+      <button class="tab" data-view="open"><span>已打开</span></button>
+      <button class="tab" data-view="create"><span>新建压缩包</span></button>
+    </nav>
+  </header>
+
+  <div class="stage">
+
+    <!-- ================= 视图一：空状态 ================= -->
+    <section class="win show" data-win="empty">
+      <div class="titlebar">
+        <svg class="ic" viewBox="0 0 24 24" fill="none"><rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="#5b5bd6"/><circle cx="12" cy="11.5" r="4.2" stroke="#fff" stroke-width="1.9"/><path d="M14.9 14.4l2.6 2.6" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg>
+        <span class="title">Quiddre Unzip</span>
+        <div class="wbtns"><span class="wb">–</span><span class="wb">□</span><span class="wb close">✕</span></div>
+      </div>
+
+      <div class="toolbar">
+        <button class="btn primary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5V6.2A1.7 1.7 0 0 1 4.7 4.5h4l1.7 2h9A1.7 1.7 0 0 1 21 8.2v.3"/><path d="M3.4 9.5h17.2l-1.7 8.4a1.7 1.7 0 0 1-1.7 1.3H6.8a1.7 1.7 0 0 1-1.7-1.3z"/></svg>
+          <span>打开压缩包</span>
+        </button>
+        <button class="btn" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="11" rx="2"/><path d="M12 7.5v5M9.5 10.5l2.5 2.5 2.5-2.5"/><path d="M8 20h8"/></svg>
+          <span>解压全部</span>
+        </button>
+        <button class="btn" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.5V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v1.5"/><rect x="4" y="6.5" width="16" height="12" rx="2"/><path d="M4 11h16"/></svg>
+          <span>解压选中</span>
+        </button>
+        <div class="tool-sep"></div>
+        <button class="btn soft">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8.2v7.6M8.2 12h7.6"/></svg>
+          <span>新建压缩包</span>
+        </button>
+        <button class="btn" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.8" width="12" height="18.4" rx="2.4"/><path d="M10 18.6h4"/><path d="M9.5 7h5"/></svg>
+          <span>APK 信息</span>
+        </button>
+        <div class="spacer"></div>
+        <button class="btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.4"/><circle cx="12" cy="8" r=".9" fill="currentColor" stroke="none"/></svg>
+          <span>关于</span>
+        </button>
+      </div>
+
+      <div class="body">
+        <div class="dropzone">
+          <div class="dz-ic">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15.5V4.5"/><path d="M8 8.2l4-3.7 4 3.7"/><path d="M4 14.5v3A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-3"/></svg>
+          </div>
+          <h2>把压缩包拖到这里</h2>
+          <p>ZIP、7Z、RAR、QUP、TAR、ISO 等 50 多种格式<br>文件夹也能拖进来，直接就是新建压缩包</p>
+          <div class="dz-actions">
+            <button class="btn primary"><span>选择文件</span></button>
+            <button class="btn"><span>新建压缩包</span></button>
+          </div>
+          <div class="chips">
+            <span class="chip">ZIP</span><span class="chip">QUP</span><span class="chip">7Z</span>
+            <span class="chip">RAR</span><span class="chip">TAR.GZ</span><span class="chip">ISO</span>
+            <span class="chip">APK</span><span class="chip">DOCX</span><span class="chip">+40</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="statusbar">
+        <span>就绪 · 拖入压缩包，或点击“打开压缩包”</span>
+        <div class="spacer"></div>
+        <span>1.4.0</span>
+      </div>
+    </section>
+
+    <!-- ================= 视图二：已打开 ================= -->
+    <section class="win tall" data-win="open">
+      <div class="titlebar">
+        <svg class="ic" viewBox="0 0 24 24" fill="none"><rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="#5b5bd6"/><circle cx="12" cy="11.5" r="4.2" stroke="#fff" stroke-width="1.9"/><path d="M14.9 14.4l2.6 2.6" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg>
+        <span class="title">大文件.qup</span>
+        <span class="dot"></span>
+        <span class="title">Quiddre Unzip</span>
+        <div class="wbtns"><span class="wb">–</span><span class="wb">□</span><span class="wb close">✕</span></div>
+      </div>
+
+      <div class="toolbar">
+        <button class="btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5V6.2A1.7 1.7 0 0 1 4.7 4.5h4l1.7 2h9A1.7 1.7 0 0 1 21 8.2v.3"/><path d="M3.4 9.5h17.2l-1.7 8.4a1.7 1.7 0 0 1-1.7 1.3H6.8a1.7 1.7 0 0 1-1.7-1.3z"/></svg>
+          <span>打开压缩包</span>
+        </button>
+        <div class="tool-sep"></div>
+        <button class="btn primary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="11" rx="2"/><path d="M12 7.5v5M9.5 10.5l2.5 2.5 2.5-2.5"/><path d="M8 20h8"/></svg>
+          <span>解压全部</span>
+        </button>
+        <button class="btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.5V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v1.5"/><rect x="4" y="6.5" width="16" height="12" rx="2"/><path d="M4 11h16"/></svg>
+          <span>解压选中</span>
+        </button>
+        <div class="tool-sep"></div>
+        <button class="btn soft">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8.2v7.6M8.2 12h7.6"/></svg>
+          <span>新建压缩包</span>
+        </button>
+        <button class="btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.8" width="12" height="18.4" rx="2.4"/><path d="M10 18.6h4"/><path d="M9.5 7h5"/></svg>
+          <span>APK 信息</span>
+        </button>
+        <div class="spacer"></div>
+        <button class="btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.4"/><circle cx="12" cy="8" r=".9" fill="currentColor" stroke="none"/></svg>
+          <span>关于</span>
+        </button>
+      </div>
+
+      <div class="body">
+        <div class="info">
+          <span class="badge">QUP</span>
+          <span class="fname">大文件.qup</span>
+          <span class="vsep"></span>
+          <span class="meta">4.02 GB · 301 块 · 压到 2.01 GB（50.0%）</span>
+          <div class="spacer"></div>
+          <span class="meta">24 个条目</span>
+        </div>
+
+        <div class="list">
+          <div class="lhead">
+            <span class="c-name">名称</span>
+            <span class="c-size">原始大小</span>
+            <span class="c-comp">压缩后</span>
+            <span class="c-time">修改时间</span>
+          </div>
+          <div class="lrows">
+            <div class="lrow dir">
+              <div class="c-name">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#e0a83a" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7.5A1.8 1.8 0 0 1 4.8 5.7h4.3l2 2.2h8.1A1.8 1.8 0 0 1 21 9.7v7.6a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 17.3z"/></svg>
+                <span>源文件</span>
+              </div>
+              <span class="c-size">—</span><span class="c-comp">—</span><span class="c-time">2026-12-11 09:12</span>
+            </div>
+            <div class="lrow sel">
+              <div class="c-name indent1">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#5b5bd6" stroke-width="1.7" stroke-linejoin="round"><path d="M6 3.5h8l5 5v12H6z"/><path d="M14 3.5v5h5"/></svg>
+                <span>video.mp4</span>
+              </div>
+              <span class="c-size">1.15 GB</span><span class="c-comp">576 MB</span><span class="c-time">2026-12-10 21:40</span>
+            </div>
+            <div class="lrow">
+              <div class="c-name indent1">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#5f88d6" stroke-width="1.7" stroke-linejoin="round"><path d="M6 3.5h8l5 5v12H6z"/><path d="M14 3.5v5h5"/></svg>
+                <span>readme.txt</span>
+              </div>
+              <span class="c-size">2.1 KB</span><span class="c-comp">1.0 KB</span><span class="c-time">2026-12-09 14:02</span>
+            </div>
+            <div class="lrow dir">
+              <div class="c-name indent1">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#e0a83a" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7.5A1.8 1.8 0 0 1 4.8 5.7h4.3l2 2.2h8.1A1.8 1.8 0 0 1 21 9.7v7.6a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 17.3z"/></svg>
+                <span>空目录</span>
+              </div>
+              <span class="c-size">—</span><span class="c-comp">—</span><span class="c-time">2026-12-09 14:02</span>
+            </div>
+            <div class="lrow">
+              <div class="c-name indent2">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#9aa1ac" stroke-width="1.7" stroke-linejoin="round"><path d="M6 3.5h8l5 5v12H6z"/><path d="M14 3.5v5h5"/></svg>
+                <span>在深处.bin</span>
+              </div>
+              <span class="c-size">64.0 MB</span><span class="c-comp">31.2 MB</span><span class="c-time">2026-12-09 14:02</span>
+            </div>
+            <div class="lrow">
+              <div class="c-name">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#4aa07a" stroke-width="1.7" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17"/></svg>
+                <span>素材包</span>
+              </div>
+              <span class="c-size">2.86 GB</span><span class="c-comp">1.43 GB</span><span class="c-time">2026-12-08 08:30</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="statusbar">
+        <span>解压中：源文件/video.mp4</span>
+        <div class="spacer"></div>
+        <span>86.4 MB/s</span>
+        <div class="track"><i class="fill" style="width:42%"></i></div>
+        <span class="pct">42%</span>
+        <span>剩 00:12</span>
+        <span class="sbtn">取消</span>
+      </div>
+    </section>
+
+    <!-- ================= 视图三：新建压缩包 ================= -->
+    <section class="win create" data-win="create">
+      <div class="titlebar">
+        <svg class="ic" viewBox="0 0 24 24" fill="none"><rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="#5b5bd6"/><path d="M12 7.4v9.2M7.4 12h9.2" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/></svg>
+        <span class="title">新建压缩包</span>
+        <div class="wbtns"><span class="wb close">✕</span></div>
+      </div>
+
+      <div class="cbody">
+        <div class="clistwrap">
+          <div class="cbar">
+            <button class="btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8l5 5v12H6z"/><path d="M14 3.5v5h5"/><path d="M12 12.5v4M10 14.5h4"/></svg>
+              <span>添加文件</span>
+            </button>
+            <button class="btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.8 1.8 0 0 1 4.8 5.7h4.3l2 2.2h8.1A1.8 1.8 0 0 1 21 9.7v7.6a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 17.3z"/><path d="M12 11.6v4.6M9.7 13.9h4.6"/></svg>
+              <span>添加文件夹</span>
+            </button>
+            <div class="spacer"></div>
+            <button class="btn"><span>移除</span></button>
+            <button class="btn"><span>清空</span></button>
+          </div>
+
+          <div class="clist">
+            <div class="crow">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#e0a83a" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7.5A1.8 1.8 0 0 1 4.8 5.7h4.3l2 2.2h8.1A1.8 1.8 0 0 1 21 9.7v7.6a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 17.3z"/></svg>
+              <span class="n">C:\Users\LZM\Videos\源文件</span>
+              <span class="s">共 1,284 个文件 · 4.02 GB</span>
+            </div>
+            <div class="crow">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#5f88d6" stroke-width="1.7" stroke-linejoin="round"><path d="M6 3.5h8l5 5v12H6z"/><path d="M14 3.5v5h5"/></svg>
+              <span class="n">D:\备份\readme.txt</span>
+              <span class="s">2.1 KB</span>
+            </div>
+            <div class="crow">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#4aa07a" stroke-width="1.7" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17"/></svg>
+              <span class="n">\\NAS\素材包</span>
+              <span class="s">共 96 个文件 · 2.86 GB</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="form">
+          <label>格式</label>
+          <div class="field">
+            <span class="v">QUP（自家格式，更小）</span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 10l5 5 5-5"/></svg>
+          </div>
+          <label>压缩级别</label>
+          <div class="field">
+            <span class="v">极限（最慢，最小）</span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 10l5 5 5-5"/></svg>
+          </div>
+
+          <label>存到</label>
+          <div class="field path">
+            <span class="v">C:\Users\LZM\Videos\源文件.qup</span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7.5A1.8 1.8 0 0 1 4.8 5.7h4.3l2 2.2h8.1A1.8 1.8 0 0 1 21 9.7v7.6a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 17.3z"/></svg>
+          </div>
+
+          <div class="hint">
+            <span>磁盘剩余 186 GB，够用</span>
+            <span>·</span>
+            <span>压缩时内存只占一块 4 MB，压 <b>4 TB</b> 也不会撑爆</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cfoot">
+        <span class="note">文件夹会连目录结构一起打包，空文件夹也保留</span>
+        <button class="btn"><span>取消</span></button>
+        <button class="btn primary"><span>开始压缩</span></button>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ===== 规格 ===== -->
+  <section class="spec">
+    <div class="card">
+      <h3>配色</h3>
+      <div class="swatches">
+        <div class="sw"><i style="background:#5b5bd6"></i><em>#5B5BD6 主色</em></div>
+        <div class="sw"><i style="background:#eeeefb"></i><em>#EEEEFB 浅底</em></div>
+        <div class="sw"><i style="background:#14161a"></i><em>#14161A 文字</em></div>
+        <div class="sw"><i style="background:#8a929d"></i><em>#8A929D 次要</em></div>
+      </div>
+      <ul style="margin-top:12px">
+        <li>只用一个强调色，其余全是灰阶，避免花</li>
+        <li>文件夹图标暖黄、文档图标蓝、压缩包绿，三色区分</li>
+        <li>选中行用浅主色底 + 主色文字，不做左侧色条</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>排版与尺寸</h3>
+      <ul>
+        <li>字体统一 Microsoft YaHei UI，正文 13px，标题 13.5px 半粗</li>
+        <li>主窗口 960×640，最小 780×520；标题栏 40，工具栏 56，状态栏 32</li>
+        <li>列表行高 32，表头 32；数字用等宽数字，右对齐</li>
+        <li>按钮高 34，圆角 8；输入框高 34，边框 #E6E8EC</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>落地方式（WinForms）</h3>
+      <ul>
+        <li>工具栏换成自绘 Panel + 扁平按钮，去掉系统 ToolStrip 渐变</li>
+        <li>空状态是一块虚线圆角 Panel，拖放进来才换成列表</li>
+        <li>列表用 ListView 所有者绘制，目录行可展开/收起</li>
+        <li>状态栏改成进度条 + 速度 + 剩余时间，压缩解压都复用</li>
+        <li>不依赖任何第三方 UI 库，圆角与图标全部 GDI+ 现画</li>
+      </ul>
+    </div>
+  </section>
+
+  <p class="footnote">设计稿只表达版式与状态，实际控件尺寸按 WinForms 缩放微调</p>
+</div>
+
+<script>
+  var tabs = document.querySelectorAll('.tab');
+  var wins = document.querySelectorAll('.win');
+  for (var i = 0; i < tabs.length; i++) {
+    tabs[i].addEventListener('click', function () {
+      for (var j = 0; j < tabs.length; j++) tabs[j].classList.remove('active');
+      this.classList.add('active');
+      var view = this.getAttribute('data-view');
+      for (var k = 0; k < wins.length; k++) {
+        wins[k].classList.toggle('show', wins[k].getAttribute('data-win') === view);
+      }
+    });
+  }
+</script>
+</body>
+</html>

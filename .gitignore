@@ -12,3 +12,15 @@ src/App/app.ico
 *.user
 *.suo
 .vs/
+
+# Linux 侧构建产物与随包内核（二进制不进仓库，发布时从上游按 sha256 取）
+tools/7zz
+tools/7zzs
+tools/7z
+tools/7za
+.work/
+
+# 过程截图与临时导出，成品图（assets/ui-*.png）另行按需提交
+assets/*.png
+assets/*.b64
+testdata/regress-result.json

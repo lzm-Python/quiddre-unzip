@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Quiddre Unzip 1.7.4 UI 设计稿</title>
+<style>
+  :root{
+    --accent:#5B5BD6; --accent-dark:#4646C4; --accent-soft:#EEEEFB; --accent-line:#DEDEF8;
+    --ink:#14161A; --ink2:#5A616B; --ink3:#8A929D; --line:#E6E8EC; --line2:#EEF0F3;
+    --soft:#FAFAFB; --hover:#F4F5F8; --ok:#1F9D6B; --warn:#D97706;
+    --deep:#3B3E8F; --zip:#F5872E;
+  }
+  *{box-sizing:border-box; -webkit-font-smoothing:antialiased;}
+  body{
+    margin:0; padding:34px 40px 46px;
+    background:#E9EBF2;
+    background-image:radial-gradient(circle at 1px 1px, rgba(90,97,107,.16) 1px, transparent 0);
+    background-size:22px 22px;
+    font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
+    color:var(--ink);
+  }
+  .sheet-head{max-width:1500px;margin:0 auto 22px;display:flex;align-items:flex-end;justify-content:space-between;}
+  .sheet-head h1{font-size:19px;margin:0 0 5px;letter-spacing:.2px;}
+  .sheet-head p{margin:0;font-size:12.5px;color:#6D7480;}
+  .legend{font-size:12px;color:#6D7480;display:flex;gap:16px;align-items:center;}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px;}
+
+  .win{
+    max-width:1500px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;
+    box-shadow:0 18px 48px rgba(20,22,26,.14), 0 2px 6px rgba(20,22,26,.06);
+    border:1px solid #DCDEE5;
+  }
+  /* 系统标题栏 */
+  .titlebar{height:38px;display:flex;align-items:center;padding:0 0 0 12px;background:#fff;border-bottom:1px solid var(--line2);}
+  .tb-icon{width:18px;height:18px;margin-right:9px;}
+  .tb-title{font-size:12.5px;color:var(--ink2);}
+  .tb-title b{font-weight:600;color:var(--ink);}
+  .tb-right{margin-left:auto;display:flex;height:100%;}
+  .tb-btn{width:44px;display:flex;align-items:center;justify-content:center;color:#9AA1AC;font-size:11px;}
+  .tb-btn.close{color:#9AA1AC;}
+  .tb-btn:hover{background:#F4F5F8;}
+
+  /* 工具栏 */
+  .bar{height:64px;display:flex;align-items:center;padding:0 14px 0 16px;gap:8px;border-bottom:1px solid var(--line2);}
+  .btn{
+    height:36px;padding:0 14px;border-radius:9px;display:inline-flex;align-items:center;gap:7px;
+    font-size:13px;cursor:default;white-space:nowrap;
+  }
+  .btn svg{width:16px;height:16px;}
+  .btn.primary{background:var(--accent);color:#fff;box-shadow:0 1px 2px rgba(91,91,214,.28);}
+  .btn.ghost{color:var(--ink2);background:transparent;}
+  .btn.ghost:hover{background:var(--hover);}
+  .btn.soft{background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent-line);}
+  .sep{width:1px;height:24px;background:var(--line);margin:0 4px;}
+  .grow{flex:1;}
+  .search{
+    width:230px;height:34px;border:1px solid var(--line);border-radius:9px;display:flex;align-items:center;
+    padding:0 10px;gap:8px;color:var(--ink3);font-size:12.5px;background:#fff;
+  }
+  .search svg{width:14px;height:14px;flex:none;}
+  .kbd{font-size:10.5px;color:#A7AEB9;border:1px solid var(--line);border-radius:4px;padding:1px 4px;margin-left:auto;}
+  .icon-btn{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:var(--ink2);}
+  .icon-btn:hover{background:var(--hover);}
+
+  /* 文件身份条 */
+  .idbar{height:58px;display:flex;align-items:center;padding:0 16px;background:var(--soft);border-bottom:1px solid var(--line);gap:10px;}
+  .badge{
+    height:22px;padding:0 8px;border-radius:6px;background:var(--accent-soft);border:1px solid var(--accent-line);
+    color:var(--accent);font-size:11px;font-weight:700;letter-spacing:.6px;display:flex;align-items:center;flex:none;
+  }
+  .fname{font-size:14px;font-weight:600;letter-spacing:.1px;}
+  .fmeta{font-size:11.5px;color:var(--ink3);margin-left:2px;}
+  .idacts{margin-left:auto;display:flex;gap:6px;}
+  .count{font-size:11.5px;color:var(--ink3);margin-right:6px;}
+
+  /* 主体三栏 */
+  .body{display:flex;height:640px;}
+  .side{width:236px;flex:none;border-right:1px solid var(--line2);display:flex;flex-direction:column;background:#fff;}
+  .side-head{height:38px;display:flex;align-items:center;padding:0 12px 0 14px;font-size:11.5px;color:var(--ink3);letter-spacing:.4px;border-bottom:1px solid var(--line2);}
+  .side-head span{margin-left:auto;color:#A7AEB9;}
+  .tree{padding:8px 8px;font-size:12.5px;}
+  .tn{display:flex;align-items:center;height:30px;padding:0 6px;border-radius:7px;gap:7px;color:var(--ink2);}
+  .tn svg{width:15px;height:15px;flex:none;opacity:.9;}
+  .tn.on{background:var(--accent-soft);color:var(--accent);font-weight:600;}
+  .tn.on svg{opacity:1;}
+  .tn .n{margin-left:auto;font-size:10.5px;color:#A7AEB9;font-weight:400;}
+  .tn.on .n{color:var(--accent);opacity:.7;}
+  .d1{padding-left:6px}.d2{padding-left:24px}.d3{padding-left:42px}
+
+  .main{flex:1;min-width:0;display:flex;flex-direction:column;}
+  .crumb{height:36px;display:flex;align-items:center;padding:0 14px;gap:6px;font-size:11.5px;color:var(--ink3);border-bottom:1px solid var(--line2);}
+  .crumb b{color:var(--ink2);font-weight:500;}
+  .crumb .sl{color:#C3C9D2;}
+  .crumb .r{margin-left:auto;display:flex;gap:4px;align-items:center;color:var(--ink3);}
+
+  table.list{width:100%;border-collapse:collapse;table-layout:fixed;}
+  .list thead th{
+    height:30px;text-align:left;font-size:11px;font-weight:500;color:var(--ink3);
+    border-bottom:1px solid var(--line);padding:0 8px;background:#fff;
+  }
+  .list thead th:first-child{padding-left:16px;}
+  .list tbody td{height:34px;font-size:12.5px;color:var(--ink2);padding:0 8px;border-bottom:1px solid #F5F6F8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .list tbody td:first-child{padding-left:16px;display:flex;align-items:center;gap:8px;height:34px;}
+  .list tbody td.num{text-align:right;color:var(--ink3);font-variant-numeric:tabular-nums;}
+  .list tbody td.dim{color:var(--ink3);}
+  .list tbody tr.sel td{background:var(--accent-soft);color:var(--accent);}
+  .list tbody tr.sel td .chip{background:#fff;color:var(--accent);border-color:var(--accent-line);}
+  .list tbody tr:hover:not(.sel) td{background:#FAFAFE;}
+  .ico{width:20px;height:20px;flex:none;}
+  .chip{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:4px;font-size:10.5px;border:1px solid var(--line);color:var(--ink3);background:#fff;}
+  .chip.ok{color:var(--ok);border-color:#CDEBDF;background:#F3FBF7;}
+  .chip.def{color:var(--warn);border-color:#F4E3CB;background:#FDF8F1;}
+
+  /* 预览栏 */
+  .prev{width:320px;flex:none;border-left:1px solid var(--line2);display:flex;flex-direction:column;}
+  .prev-head{height:38px;display:flex;align-items:center;padding:0 10px 0 14px;font-size:11.5px;color:var(--ink3);letter-spacing:.4px;border-bottom:1px solid var(--line2);}
+  .prev-head .x{margin-left:auto;width:22px;height:22px;display:flex;align-items:center;justify-content:center;color:#B4BAC4;font-size:13px;}
+  .prev-body{padding:14px;display:flex;flex-direction:column;gap:12px;overflow:hidden;}
+  .thumb{
+    height:170px;border-radius:10px;border:1px solid var(--line2);
+    background:
+      linear-gradient(135deg,#EDEFFF 0%,#F7F2FF 55%,#FFF3EA 100%);
+    display:flex;align-items:center;justify-content:center;position:relative;
+  }
+  .thumb .ph{width:96px;height:96px;border-radius:16px;background:linear-gradient(140deg,#5B5BD6,#3B3E8F);box-shadow:0 8px 20px rgba(59,62,143,.28);display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;letter-spacing:1px;font-weight:700;}
+  .thumb .fmt{position:absolute;right:10px;bottom:10px;font-size:10px;color:#8A929D;background:#fff;border:1px solid var(--line);border-radius:4px;padding:1px 5px;}
+  .prev-name{font-size:13px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .kv{display:flex;font-size:11.5px;color:var(--ink3);line-height:24px;}
+  .kv .k{width:64px;flex:none;color:#A7AEB9;}
+  .kv .v{color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .prev-acts{margin-top:auto;display:flex;gap:6px;}
+  .prev-acts .btn{height:32px;font-size:12.5px;flex:1;justify-content:center;}
+
+  /* 状态栏 */
+  .status{height:34px;display:flex;align-items:center;padding:0 14px;background:var(--soft);border-top:1px solid var(--line);font-size:11.5px;color:var(--ink3);gap:10px;}
+  .status b{color:var(--ink2);font-weight:500;}
+  .status .fill{display:inline-block;height:4px;width:120px;border-radius:2px;background:#E4E6EA;overflow:hidden;}
+  .status .fill i{display:block;height:4px;background:var(--accent);}
+  .status .ver{margin-left:auto;color:#A7AEB9;}
+  .mini-btn{height:20px;padding:0 8px;border-radius:6px;background:var(--accent-soft);color:var(--accent);font-size:11px;display:flex;align-items:center;}
+
+  /* 下方状态稿 */
+  .row2{max-width:1500px;margin:26px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:26px;}
+  .mini{background:#fff;border-radius:10px;overflow:hidden;border:1px solid #DCDEE5;box-shadow:0 8px 22px rgba(20,22,26,.08);display:flex;flex-direction:column;height:430px;}
+  .mini .cap{height:34px;display:flex;align-items:center;padding:0 12px;font-size:11.5px;color:var(--ink3);border-bottom:1px solid var(--line2);background:#fff;}
+  .cap b{color:var(--ink2);font-weight:600;margin-right:6px;}
+
+  .empty{flex:1;position:relative;padding:20px;}
+  .drop{
+    position:absolute;inset:18px;border-radius:14px;border:1.5px dashed #D3D7DF;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
+  }
+  .drop .cir{width:64px;height:64px;border-radius:18px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;}
+  .drop h3{margin:20px 0 6px;font-size:18px;letter-spacing:.2px;}
+  .drop p{margin:0;font-size:12px;color:var(--ink3);}
+  .drop .btns{display:flex;gap:10px;margin-top:22px;}
+  .drop .fmts{position:absolute;bottom:18px;font-size:11px;color:#B4BAC4;letter-spacing:.6px;}
+
+  .progress-demo{flex:1;display:flex;flex-direction:column;}
+  .progress-demo .ph{padding:10px 14px;font-size:11.5px;color:var(--ink3);border-bottom:1px solid var(--line2);background:var(--soft);}
+  .progress-demo table{width:100%;border-collapse:collapse;}
+  .progress-demo td{height:32px;font-size:12px;color:var(--ink2);padding:0 12px;border-bottom:1px solid #F5F6F8;}
+  .progress-demo td.r{text-align:right;color:var(--ink3);width:110px;font-variant-numeric:tabular-nums;}
+</style>
+</head>
+<body>
+
+<div class="sheet-head">
+  <div>
+    <h1>Quiddre Unzip 1.7.4 · 界面设计稿</h1>
+    <p>左侧目录树 + 中间文件列表 + 右侧预览，工具栏收掉杂项，主窗口 1040×740 起的自适应布局</p>
+  </div>
+  <div class="legend"><span><i style="background:#5B5BD6"></i>主色 #5B5BD6</span><span><i style="background:#EEEEFB"></i>选中 / 弱底</span><span><i style="background:#F5872E"></i>QUP 强调（仅图标）</span></div>
+</div>
+
+<!-- ========== 已打开状态 ========== -->
+<div class="win">
+  <div class="titlebar">
+    <svg class="tb-icon" viewBox="0 0 48 48">
+      <rect x="10" y="15" width="26" height="20" rx="4" fill="#3B3E8F" opacity=".35"/>
+      <rect x="9" y="11" width="26" height="20" rx="4" fill="#3B3E8F" opacity=".65"/>
+      <rect x="8" y="7" width="26" height="20" rx="4" fill="#3B3E8F"/>
+      <rect x="33" y="6" width="5" height="22" rx="2.5" fill="#F5872E"/>
+      <rect x="33" y="12" width="5" height="3" rx="1.5" fill="#fff" opacity=".55"/>
+    </svg>
+    <div class="tb-title"><b>Quiddre Unzip</b> &nbsp;—&nbsp; QuiddreTV-6.0.0.apk</div>
+    <div class="tb-right">
+      <div class="tb-btn">—</div><div class="tb-btn">▢</div><div class="tb-btn close">✕</div>
+    </div>
+  </div>
+
+  <div class="bar">
+    <div class="btn primary">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7"><path d="M3 7.5h6l2 2.5h10v9.5H3z"/><path d="M3 7.5V5h5l2.5 2.5"/></svg>
+      打开压缩包
+    </div>
+    <div class="btn ghost">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#5A616B" stroke-width="1.7"><path d="M12 5v14M5 12h14"/></svg>
+      新建压缩包
+    </div>
+    <div class="sep"></div>
+    <div class="btn ghost">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#5A616B" stroke-width="1.7"><path d="M12 3v11m0 0 3.5-3.5M12 14 8.5 10.5"/><path d="M4 15v4.5h16V15"/></svg>
+      解压全部
+    </div>
+    <div class="btn ghost">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#5A616B" stroke-width="1.7"><path d="M4 5.5h6l2 2.5h8v10H4z"/><path d="M12 11.5v5m0 0 2-2m-2 2-2-2"/></svg>
+      解压选中 <span style="color:#A7AEB9;margin-left:2px">2</span>
+    </div>
+    <div class="grow"></div>
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#9AA1AC" stroke-width="1.7"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+      <span>筛选条目</span><span class="kbd">Ctrl+F</span>
+    </div>
+    <div class="icon-btn">
+      <svg viewBox="0 0 24 24" fill="#5A616B"><circle cx="6" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18" cy="12" r="1.9"/></svg>
+    </div>
+  </div>
+
+  <div class="idbar">
+    <div class="badge">APK</div>
+    <div>
+      <div class="fname">QuiddreTV-6.0.0.apk</div>
+      <div class="fmeta">ZIP 容器 · 15.0 MB · 188 个条目 · 存储 74 / Deflate 114 · 无密码</div>
+    </div>
+    <div class="idacts">
+      <div class="count">188 项 · 解压后 41.2 MB</div>
+      <div class="btn soft" style="height:32px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#5B5BD6" stroke-width="1.7"><rect x="3.5" y="4.5" width="12" height="15" rx="2"/><path d="M18 8v11.5H7"/></svg>
+        复制清单
+      </div>
+    </div>
+  </div>
+
+  <div class="body">
+    <div class="side">
+      <div class="side-head">目录 <span>7 组</span></div>
+      <div class="tree">
+        <div class="tn d1 on">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#5B5BD6" stroke-width="1.7"><path d="M3 7.5h6l2 2.5h10v9.5H3z"/></svg>
+          res <span class="n">96</span>
+        </div>
+        <div class="tn d2"><svg viewBox="0 0 24 24" fill="none" stroke="#8A929D" stroke-width="1.7"><path d="M3 7.5h6l2 2.5h10v9.5H3z"/></svg>drawable-xxhdpi <span class="n">42</span></div>
+        <div class="tn d2"><svg viewBox="0 0 24 24" fill="none" stroke="#8A929D" stroke-width="1.7"><path d="M3 7.5h6l2 2.5h10v9.5H3z"/></svg>layout <span class="n">31</span></div>
+        <div class="tn d2"><svg viewBox="0 0 24 24" fill="none" stroke="#8A929D" stroke-width="1.7"><path d="M3 7.5h6l2 2.5h10v9.5H3z"/></svg>values <span class="n">18</span></div>
+        <div class="tn d2"><svg viewBox="0 0 24 24" fill="none" stroke="#8A929D" stroke-width="1.7"><path d="M3 7.5h6l2 2.5h10v9.5H3z"/></svg>xml <span class="n">5</span></div>
+        <div class="tn d1"><svg viewBox="0 0 24 24" fill="none" stroke="#8A929D" stroke-width="1.7"><path d="M3 7.5h6l2 2.5h10v9.5H3z"/></svg>assets <span class="n">34</span></div>
+        <div class="tn d1"><svg viewBox="0 0 24 24" fill="none" stroke="#8A929D" stroke-width="1.7"><path d="M3 7.5h6l2 2.5h10v9.5H3z"/></svg>lib <span class="n">9</span></div>
+        <div class="tn d1"><svg viewBox="0 0 24 24" fill="none" stroke="#8A929D" stroke-width="1.7"><path d="M3 7.5h6l2 2.5h10v9.5H3z"/></svg>META-INF <span class="n">14</span></div>
+        <div class="tn d1"><svg viewBox="0 0 24 24" fill="none" stroke="#8A929D" stroke-width="1.7"><path d="M3 7.5h6l2 2.5h10v9.5H3z"/></svg>根目录 <span class="n">28</span></div>
+      </div>
+    </div>
+
+    <div class="main">
+      <div class="crumb">
+        <b>QuiddreTV-6.0.0.apk</b><span class="sl">/</span><span>res</span><span class="sl">/</span><b>drawable-xxhdpi</b>
+        <div class="r">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8A929D" stroke-width="1.7"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+          42 个文件 · 8.6 MB
+        </div>
+      </div>
+
+      <div style="flex:1;overflow:hidden">
+        <table class="list">
+          <thead>
+            <tr>
+              <th style="width:46%">名称</th>
+              <th style="width:15%;text-align:right">大小</th>
+              <th style="width:12%;text-align:right">压缩后</th>
+              <th style="width:15%">修改时间</th>
+              <th style="width:12%">方式</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="sel">
+              <td>
+                <svg class="ico" viewBox="0 0 24 24" fill="none"><rect x="3" y="4.5" width="18" height="15" rx="2.5" fill="#EEEEFB" stroke="#DEDEF8"/><path d="M6 15.5l3.4-4 2.6 2.6 2.2-2.2 3.8 5.6H6z" fill="#5B5BD6" opacity=".75"/></svg>
+                ic_launcher.png
+              </td>
+              <td class="num">192.0 KB</td>
+              <td class="num">178.4 KB</td>
+              <td class="dim">2026-12-22 18:04</td>
+              <td><span class="chip def">Deflate</span></td>
+            </tr>
+            <tr>
+              <td>
+                <svg class="ico" viewBox="0 0 24 24" fill="none"><rect x="3" y="4.5" width="18" height="15" rx="2.5" fill="#F4F5F8" stroke="#E6E8EC"/><path d="M6 15.5l3.4-4 2.6 2.6 2.2-2.2 3.8 5.6H6z" fill="#B4BAC4"/></svg>
+                ic_launcher_round.png
+              </td>
+              <td class="num">186.7 KB</td>
+              <td class="num">172.1 KB</td>
+              <td class="dim">2026-12-22 18:04</td>
+              <td><span class="chip def">Deflate</span></td>
+            </tr>
+            <tr>
+              <td>
+                <svg class="ico" viewBox="0 0 24 24" fill="none"><rect x="3" y="4.5" width="18" height="15" rx="2.5" fill="#F4F5F8" stroke="#E6E8EC"/><path d="M6 15.5l3.4-4 2.6 2.6 2.2-2.2 3.8 5.6H6z" fill="#B4BAC4"/></svg>
+                bg_player.png
+              </td>
+              <td class="num">1.42 MB</td>
+              <td class="num">1.31 MB</td>
+              <td class="dim">2026-12-22 18:04</td>
+              <td><span class="chip def">Deflate</span></td>
+            </tr>
+            <tr>
+              <td>
+                <svg class="ico" viewBox="0 0 24 24" fill="none"><rect x="3" y="4.5" width="18" height="15" rx="2.5" fill="#F4F5F8" stroke="#E6E8EC"/><path d="M6 15.5l3.4-4 2.6 2.6 2.2-2.2 3.8 5.6H6z" fill="#B4BAC4"/></svg>
+                bg_settings.jpg
+              </td>
+              <td class="num">640.2 KB</td>
+              <td class="num">612.8 KB</td>
+              <td class="dim">2026-12-22 18:04</td>
+              <td><span class="chip">存储</span></td>
+            </tr>
+            <tr>
+              <td>
+                <svg class="ico" viewBox="0 0 24 24" fill="none"><rect x="3" y="4.5" width="18" height="15" rx="2.5" fill="#F4F5F8" stroke="#E6E8EC"/><path d="M6 15.5l3.4-4 2.6 2.6 2.2-2.2 3.8 5.6H6z" fill="#B4BAC4"/></svg>
+                ic_tab_music.png
+              </td>
+              <td class="num">48.1 KB</td>
+              <td class="num">44.9 KB</td>
+              <td class="dim">2026-12-22 18:04</td>
+              <td><span class="chip def">Deflate</span></td>
+            </tr>
+            <tr>
+              <td>
+                <svg class="ico" viewBox="0 0 24 24" fill="none"><rect x="3" y="4.5" width="18" height="15" rx="2.5" fill="#F4F5F8" stroke="#E6E8EC"/><path d="M6 15.5l3.4-4 2.6 2.6 2.2-2.2 3.8 5.6H6z" fill="#B4BAC4"/></svg>
+                ic_tab_video.png
+              </td>
+              <td class="num">47.6 KB</td>
+              <td class="num">44.3 KB</td>
+              <td class="dim">2026-12-22 18:04</td>
+              <td><span class="chip def">Deflate</span></td>
+            </tr>
+            <tr>
+              <td>
+                <svg class="ico" viewBox="0 0 24 24" fill="none"><rect x="3" y="4.5" width="18" height="15" rx="2.5" fill="#F4F5F8" stroke="#E6E8EC"/><path d="M6 15.5l3.4-4 2.6 2.6 2.2-2.2 3.8 5.6H6z" fill="#B4BAC4"/></svg>
+                splash_logo.webp
+              </td>
+              <td class="num">96.3 KB</td>
+              <td class="num">96.3 KB</td>
+              <td class="dim">2026-12-22 18:04</td>
+              <td><span class="chip">存储</span></td>
+            </tr>
+            <tr>
+              <td>
+                <svg class="ico" viewBox="0 0 24 24" fill="none"><rect x="3" y="4.5" width="18" height="15" rx="2.5" fill="#F4F5F8" stroke="#E6E8EC"/><path d="M6 15.5l3.4-4 2.6 2.6 2.2-2.2 3.8 5.6H6z" fill="#B4BAC4"/></svg>
+                btn_play_normal.png
+              </td>
+              <td class="num">12.4 KB</td>
+              <td class="num">11.8 KB</td>
+              <td class="dim">2026-12-22 18:04</td>
+              <td><span class="chip def">Deflate</span></td>
+            </tr>
+            <tr>
+              <td>
+                <svg class="ico" viewBox="0 0 24 24" fill="none"><rect x="3" y="4.5" width="18" height="15" rx="2.5" fill="#F4F5F8" stroke="#E6E8EC"/><path d="M6 15.5l3.4-4 2.6 2.6 2.2-2.2 3.8 5.6H6z" fill="#B4BAC4"/></svg>
+                btn_play_pressed.png
+              </td>
+              <td class="num">12.1 KB</td>
+              <td class="num">11.5 KB</td>
+              <td class="dim">2026-12-22 18:04</td>
+              <td><span class="chip def">Deflate</span></td>
+            </tr>
+            <tr>
+              <td>
+                <svg class="ico" viewBox="0 0 24 24" fill="none"><rect x="3" y="4.5" width="18" height="15" rx="2.5" fill="#F4F5F8" stroke="#E6E8EC"/><path d="M6 15.5l3.4-4 2.6 2.6 2.2-2.2 3.8 5.6H6z" fill="#B4BAC4"/></svg>
+                ic_arrow_back.png
+              </td>
+              <td class="num">8.7 KB</td>
+              <td class="num">8.4 KB</td>
+              <td class="dim">2026-12-22 18:04</td>
+              <td><span class="chip def">Deflate</span></td>
+            </tr>
+            <tr>
+              <td>
+                <svg class="ico" viewBox="0 0 24 24" fill="none"><rect x="3" y="4.5" width="18" height="15" rx="2.5" fill="#F4F5F8" stroke="#E6E8EC"/><path d="M6 15.5l3.4-4 2.6 2.6 2.2-2.2 3.8 5.6H6z" fill="#B4BAC4"/></svg>
+                ic_arrow_forward.png
+              </td>
+              <td class="num">8.6 KB</td>
+              <td class="num">8.3 KB</td>
+              <td class="dim">2026-12-22 18:04</td>
+              <td><span class="chip def">Deflate</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="prev">
+      <div class="prev-head">预览 <span class="x">✕</span></div>
+      <div class="prev-body">
+        <div class="thumb">
+          <div class="ph">144×144</div>
+          <div class="fmt">PNG · 192.0 KB</div>
+        </div>
+        <div class="prev-name">res/drawable-xxhdpi/ic_launcher.png</div>
+        <div class="kv"><span class="k">大小</span><span class="v">192.0 KB（压缩后 178.4 KB，省 7.1%）</span></div>
+        <div class="kv"><span class="k">方式</span><span class="v">Deflate</span></div>
+        <div class="kv"><span class="k">修改</span><span class="v">2026-12-22 18:04:31</span></div>
+        <div class="kv"><span class="k">CRC32</span><span class="v">9F3A21C7</span></div>
+        <div class="prev-acts">
+          <div class="btn soft">提取这个</div>
+          <div class="btn ghost" style="border:1px solid var(--line)">交给系统打开</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="status">
+    <span>就绪</span><span style="color:#C3C9D2">·</span><span>188 个条目，解压后 41.2 MB</span>
+    <span style="color:#C3C9D2">·</span><span>压缩率 82%</span>
+    <span class="ver">v1.7.4</span>
+  </div>
+</div>
+
+<!-- ========== 空状态 / 解压中 ========== -->
+<div class="row2">
+  <div class="mini">
+    <div class="cap"><b>空状态</b>首次启动 / 关闭压缩包后</div>
+    <div class="empty">
+      <div class="drop">
+        <div class="cir">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#5B5BD6" stroke-width="1.6">
+            <rect x="2.8" y="8.6" width="12.6" height="12.6" rx="2.4" opacity=".38"/>
+            <rect x="5.2" y="6.2" width="12.6" height="12.6" rx="2.4" opacity=".62"/>
+            <rect x="7.6" y="3.8" width="12.6" height="12.6" rx="2.4"/>
+            <path d="M17.2 3.8v12.6" stroke="#F5872E" stroke-width="1.2" opacity="0"/>
+          </svg>
+        </div>
+        <h3>把压缩包拖到这里</h3>
+        <p>ZIP、7Z、RAR、QUP、TAR、ISO 等 50 多种格式；文件夹拖进来直接新建压缩包</p>
+        <div class="btns">
+          <div class="btn primary" style="height:36px;padding:0 18px">选择文件</div>
+          <div class="btn soft" style="height:36px;padding:0 18px">新建压缩包</div>
+        </div>
+        <div class="fmts">ZIP · QUP · 7Z · RAR · TAR.GZ · ISO · APK · +40</div>
+      </div>
+    </div>
+    <div class="status" style="border-top:1px solid var(--line)"><span>就绪 · 拖入压缩包，或点击“打开压缩包”</span><span class="ver">v1.7.4</span></div>
+  </div>
+
+  <div class="mini">
+    <div class="cap"><b>解压中</b>状态栏进度、取消、速率</div>
+    <div class="progress-demo">
+      <div class="ph">正在解压到 C:\Users\Administrator\Desktop\QuiddreTV-6.0.0\</div>
+      <table>
+        <tr><td>res/drawable-xxhdpi/ic_launcher.png</td><td class="r">已写入</td></tr>
+        <tr><td>res/drawable-xxhdpi/bg_player.png</td><td class="r">已写入</td></tr>
+        <tr><td>res/layout/activity_main.xml</td><td class="r">正在写入</td></tr>
+        <tr><td>assets/ui/main.js</td><td class="r">等待</td></tr>
+        <tr><td>classes.dex</td><td class="r">等待</td></tr>
+        <tr><td>lib/arm64-v8a/liblive.so</td><td class="r">等待</td></tr>
+      </table>
+      <div style="flex:1"></div>
+      <div class="status" style="border-top:1px solid var(--line);gap:12px">
+        <span>正在写入 res/layout/activity_main.xml</span>
+        <span style="margin-left:auto;display:flex;align-items:center;gap:10px">
+          <b>11.4 MB/s</b>
+          <span class="fill"><i style="width:62%"></i></span>
+          <b>62%</b>
+          <span>剩 00:12</span>
+          <span class="mini-btn">取消</span>
+        </span>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

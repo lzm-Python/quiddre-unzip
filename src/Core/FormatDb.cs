@@ -16,6 +16,7 @@ public enum ReaderKind
     GodotPck,   // 自研 Godot .pck 资源包
     Xp3,        // 自研 KiriKiri .xp3 资源包
     Psarc,      // 自研 索尼 PSARC 归档
+    Cpk,        // 自研 CriWare CPK 资源包
     UnrealPak,  // 自研 UE .pak 资源包
     UnityBundle,// 自研 Unity AssetBundle
     StuffIt,    // .sit/.sitx：只做识别，解压要版权库，这个版本不做
@@ -45,6 +46,7 @@ public static class FormatDb
         new("Godot 资源包",      ReaderKind.GodotPck, ".pck"),
         new("KiriKiri XP3 资源包", ReaderKind.Xp3,    ".xp3"),
         new("PSARC 归档",        ReaderKind.Psarc,   ".psarc"),
+        new("CriWare CPK 资源包", ReaderKind.Cpk,   ".cpk"),
         new("Unity 资源包",      ReaderKind.UnityBundle, ".unity3d"),
         new("Unity WebGL 数据",  ReaderKind.UnityWeb,   ".unityweb"),
         new("ZSTD 压缩",         ReaderKind.Sharp,    ".zst", ".tzst"),
@@ -208,6 +210,7 @@ public static class FormatDb
         return magic ?? ext ?? new FormatInfo("未知格式", ReaderKind.Unsupported);
     }
 }
+
 
 
 
