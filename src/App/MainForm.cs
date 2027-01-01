@@ -76,8 +76,8 @@ public sealed class MainForm : Form
 
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
-        DragEnter += (_, e) => { if (e.Data?.GetDataPresent(DataFormats.FileDrop) == true) e.Effect = DragDropEffects.Copy; };
-        DragDrop += (_, e) => OnDropped(e.Data);
+        DragEnter += OnDragEnterAny;
+        DragDrop += OnDragDropAny;
 
         KeyDown += (_, e) =>
         {
@@ -105,6 +105,34 @@ public sealed class MainForm : Form
                 if (_autoSelect.Length > 0) BeginInvoke(ApplyAutoSelect);
             }
         };
+
+        WireDrop(this, new Control[] { _empty });
+    }
+
+    // 卡片、横幅、列表这些子控件会盖住窗体，OLE 拖放命中子控件时窗体收不到 DragDrop，
+    // 所以把同一个处理挂到整棵子控件树上；空态面板有自己的高亮反馈，跳过它。
+    private void WireDrop(Control root, Control[] skip)
+    {
+        foreach (Control c in root.Controls)
+        {
+            if (Array.IndexOf(skip, c) >= 0) continue;
+            // 输入框保持自己的文本拖放，不接管
+            if (c is TextBoxBase) continue;
+            c.AllowDrop = true;
+            c.DragEnter += OnDragEnterAny;
+            c.DragDrop += OnDragDropAny;
+            WireDrop(c, skip);
+        }
+    }
+
+    private static void OnDragEnterAny(object? sender, DragEventArgs e)
+    {
+        if (e.Data?.GetDataPresent(DataFormats.FileDrop) == true) e.Effect = DragDropEffects.Copy;
+    }
+
+    private void OnDragDropAny(object? sender, DragEventArgs e)
+    {
+        OnDropped(e.Data);
     }
 
     private string _autoSelect = "";
