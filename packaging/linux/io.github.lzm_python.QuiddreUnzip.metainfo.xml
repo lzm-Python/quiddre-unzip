@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.lzm_python.QuiddreUnzip</id>
+
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+
+  <name>Quiddre Unzip</name>
+  <name xml:lang="zh_CN">Quiddre 解压</name>
+  <summary>Browse and extract archives without leaving the desktop</summary>
+  <summary xml:lang="zh_CN">三栏视图浏览压缩包，选中即解压</summary>
+
+  <developer id="io.github.lzm_python">
+    <name>lzm-Python</name>
+  </developer>
+
+  <description>
+    <p>Quiddre Unzip opens an archive and shows its whole tree right away: file names, sizes, folders and whether entries are encrypted. Search filters the list as you type, and the right panel shows the details of the selected entry plus the overall shape of the archive.</p>
+    <p xml:lang="zh_CN">打开压缩包即刻列出完整目录树：文件名、体积、是否加密一目了然。输入关键字即时过滤，右侧面板显示选中条目的详情与包内概况，解压目标与全部解压都在同一屏里完成。</p>
+    <p>Supported formats include ZIP (including Zip64, AES and multi-volume), 7Z (AES with and without header encryption), RAR and multi-volume RAR, TAR, TAR.GZ, GZ, XZ, LZMA, BZ2, CAB, CPIO, RPM, DEB, XAR, ZSTD and Java JAR. Unity bundles, Unreal PAK and Android APK/OBB resources can be browsed as well.</p>
+    <p xml:lang="zh_CN">支持 ZIP（含 Zip64、AES、分卷）、7Z（含头加密与分卷）、RAR 与分卷 RAR、TAR、TAR.GZ、GZ、XZ、LZMA、BZ2、CAB、CPIO、RPM、DEB、XAR、ZSTD 与 JAR；Unity 资源包、Unreal PAK、Android APK/OBB 也能直接浏览。</p>
+    <p>The interface has a light and a dark theme, follows the system font, and works without any configuration on first launch.</p>
+    <p xml:lang="zh_CN">界面提供浅色与深色两套主题，跟随系统字体，首次启动无需任何配置。</p>
+  </description>
+
+  <launchable type="desktop-id">io.github.lzm_python.QuiddreUnzip.desktop</launchable>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Archive contents in the light theme</caption>
+      <caption xml:lang="zh_CN">浅色主题下的压缩包清单</caption>
+      <image type="source">https://raw.githubusercontent.com/lzm-Python/quiddre-unzip/main/assets/ui-180-main-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Archive contents in the dark theme</caption>
+      <caption xml:lang="zh_CN">深色主题下的压缩包清单</caption>
+      <image type="source">https://raw.githubusercontent.com/lzm-Python/quiddre-unzip/main/assets/ui-180-main-dark.png</image>
+    </screenshot>
+  </screenshots>
+
+  <url type="homepage">https://lzm-python.github.io/quiddre-unzip/</url>
+  <url type="bugtracker">https://github.com/lzm-Python/quiddre-unzip/issues</url>
+  <url type="vcs-browser">https://github.com/lzm-Python/quiddre-unzip</url>
+
+  <categories>
+    <category>Utility</category>
+    <category>FileTools</category>
+  </categories>
+
+  <keywords>
+    <keyword>archive</keyword>
+    <keyword>extract</keyword>
+    <keyword>zip</keyword>
+    <keyword>7z</keyword>
+    <keyword>rar</keyword>
+    <keyword>tar</keyword>
+  </keywords>
+
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="1.8.0" date="2027-01-02">
+      <description>
+        <p>First native Linux build, with the same card-and-pill interface as the Windows version and a light/dark theme switch.</p>
+        <p xml:lang="zh_CN">首个 Linux 原生版本，沿用卡片加胶囊界面，提供浅色/深色主题切换。</p>
+      </description>
+    </release>
+  </releases>
+</component>

@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Quiddre Unzip
+Name[zh_CN]=Quiddre 解压
+GenericName=Archive Manager
+GenericName[zh_CN]=压缩包管理器
+Comment=Browse and extract archives
+Comment[zh_CN]=查看、搜索并解压压缩包
+Exec=quiddre-unzip %f
+Icon=io.github.lzm_python.QuiddreUnzip
+Terminal=false
+Categories=Utility;Archiving;FileTools;
+Keywords=zip;7z;rar;tar;archive;extract;unzip;解压;压缩包;
+MimeType=application/zip;application/x-7z-compressed;application/x-tar;application/gzip;application/x-xz;application/x-compressed-tar;application/x-rar;application/vnd.rar;application/x-bzip2;
+StartupNotify=true
+StartupWMClass=QuiddreUnzipUi
