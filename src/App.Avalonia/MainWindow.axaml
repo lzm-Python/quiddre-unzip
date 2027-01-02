@@ -108,7 +108,7 @@
           </Grid>
 
           <ListBox x:Name="FileList" Grid.Row="1" Classes="files" Margin="8,0,8,0"
-                   SelectionChanged="OnSelectionChanged">
+                   SelectionMode="Multiple" SelectionChanged="OnSelectionChanged">
             <ListBox.ItemTemplate>
               <DataTemplate>
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
@@ -193,8 +193,12 @@
 
           <StackPanel Grid.Row="4" Spacing="8">
             <Button Classes="pill ghost" Content="换个目录…" Click="OnPickFolder" HorizontalAlignment="Stretch" />
+            <Button x:Name="ExtractOneBtn" Classes="pill ghost" Content="只解压选中项" Click="OnExtractSelected"
+                    HorizontalAlignment="Stretch" />
             <Button x:Name="ExtractSelBtn" Classes="pill primary" Content="全部解压到这里" Click="OnExtractAll"
                     HorizontalAlignment="Stretch" />
+            <TextBlock Text="Ctrl+O 打开 · Ctrl+F 搜索 · Ctrl+A 全选 · Enter 解压选中 · F5 全部解压"
+                       Classes="meta" TextWrapping="Wrap" Opacity="0.7" />
           </StackPanel>
         </Grid>
       </Border>

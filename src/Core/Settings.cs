@@ -54,8 +54,25 @@ public static class Settings
         }
     }
 
-    private static Dictionary<string, string> Load()
+    /// <summary>上一次解压用的目标目录；没设过就是 null。</summary>
+    public static string? LastTargetDir
     {
+        get
+        {
+            lock (Gate) return _map.TryGetValue("target", out var v) && v.Length > 0 ? v : null;
+        }
+        set
+        {
+            lock (Gate)
+            {
+                if (string.IsNullOrWhiteSpace(value)) _map.Remove("target");
+                else _map["target"] = value!.Trim();
+                SaveLocked();
+            }
+        }
+    }
+
+    private static Dictionary<string, string> Load()    {
         try
         {
             if (!File.Exists(FilePath)) return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

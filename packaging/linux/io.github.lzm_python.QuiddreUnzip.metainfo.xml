@@ -58,6 +58,12 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.8.1" date="2027-01-02">
+      <description>
+        <p>Extract just the selected entries, remember the last target folder and the theme, and add keyboard shortcuts (Ctrl+O, Ctrl+F, Ctrl+A, Enter, F5, Esc).</p>
+        <p xml:lang="zh_CN">可以只解压选中的条目（选中目录会连带解出目录下的文件），记住上次的解压目录与主题，并补上键盘快捷键（Ctrl+O 打开、Ctrl+F 搜索、Ctrl+A 全选、Enter 解压选中、F5 全部解压、Esc 清空搜索）。</p>
+      </description>
+    </release>
     <release version="1.8.0" date="2027-01-02">
       <description>
         <p>First native Linux build, with the same card-and-pill interface as the Windows version and a light/dark theme switch.</p>

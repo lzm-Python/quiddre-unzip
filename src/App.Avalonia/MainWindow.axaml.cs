@@ -24,11 +24,14 @@ public sealed class FileRow
     public IBrush KindBrush { get; }
     public bool IsDir { get; }
     public long Size { get; }
+    /// <summary>包内原始路径，多选解压时用它回传给 Core。</summary>
+    public string EntryPath { get; }
 
     public FileRow(ArchiveItem item)
     {
         IsDir = item.IsDirectory;
         Size = item.Size;
+        EntryPath = item.Path;
         string p = item.Path.Replace('\\', '/');
         Name = p.TrimEnd('/').Split('/').Last();
         PathText = item.IsDirectory ? "" : p;
@@ -92,7 +95,28 @@ public partial class MainWindow : Window
             ? "随包内核缺失，7Z / RAR 等格式会读不了"
             : "内核 " + System.IO.Path.GetFileName(engine) + " · " + (OperatingSystem.IsWindows() ? "Windows" : "Linux");
 
-        VersionText.Text = "1.8.0 · " + (OperatingSystem.IsWindows() ? "Windows 原生" : "Linux 原生");
+        VersionText.Text = "1.8.1 · " + (OperatingSystem.IsWindows() ? "Windows 原生" : "Linux 原生");
+
+        // 记住上次的解压目录
+        _targetDir = Settings.LastTargetDir;
+        if (_targetDir != null) TargetText.Text = _targetDir;
+
+        // 外观：settings 里存 light/dark/auto，命令行 --dark 仍优先（截图用）
+        string theme = Settings.Theme;
+        if (theme == "dark")
+        {
+            _dark = true;
+            RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+            ThemeBtn.Content = "浅色";
+        }
+        else if (theme == "light")
+        {
+            _dark = false;
+            RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+            ThemeBtn.Content = "深色";
+        }
+
+        KeyDown += OnKeyDown;
 
         // 命令行：--dark 直接开深色（截图与桌面快捷方式用）；带路径就开机即打开
         var args = Program.Args;
@@ -264,22 +288,58 @@ public partial class MainWindow : Window
         if (folders.Count == 0) return;
         _targetDir = folders[0].TryGetLocalPath() ?? folders[0].Path.LocalPath;
         TargetText.Text = _targetDir;
+        Settings.LastTargetDir = _targetDir;
     }
 
-    private async void OnExtractAll(object? sender, RoutedEventArgs e)
+    /// <summary>
+    /// 只解压选中的条目。选中的如果是目录，就把该目录下所有条目一起带上，
+    /// 否则会出现"选了文件夹却什么都没解"的怪事。
+    /// </summary>
+    private async void OnExtractSelected(object? sender, RoutedEventArgs e)
     {
         if (_source == null)
         {
             SetStatus("先打开一个压缩包", null);
             return;
         }
+        var picked = FileList.SelectedItems?.OfType<FileRow>().ToList() ?? new List<FileRow>();
+        if (picked.Count == 0)
+        {
+            SetStatus("先在清单里选几个条目", null);
+            return;
+        }
 
+        // 目录展开：把以 "<目录>/" 开头的条目都算进来
+        var dirs = picked.Where(r => r.IsDir)
+                         .Select(r => r.EntryPath.Replace('\\', '/').TrimEnd('/') + "/")
+                         .ToList();
+        var wanted = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var it in _source.Items)
+        {
+            string p = it.Path.Replace('\\', '/');
+            if (picked.Any(r => !r.IsDir && string.Equals(r.EntryPath.Replace('\\', '/'), p, StringComparison.Ordinal))
+                || dirs.Any(d => p.StartsWith(d, StringComparison.Ordinal)))
+            {
+                if (!it.IsDirectory) wanted.Add(it.Path);
+            }
+        }
+        if (wanted.Count == 0)
+        {
+            SetStatus("选中的都是目录，里面没有文件", null);
+            return;
+        }
+        await RunExtract(wanted, "选中 " + wanted.Count + " 个文件");
+    }
+
+    /// <summary>统一的解压入口：目标目录、进度、状态文字都在这收口。</summary>
+    private async Task RunExtract(ISet<string>? only, string what)
+    {
         string dir = _targetDir ?? System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_archivePath!)!,
             System.IO.Path.GetFileNameWithoutExtension(_archivePath!));
         _targetDir = dir;
+        Settings.LastTargetDir = dir;
 
-        var src = _source;
-        var pwd = _password;
+        var src = _source!;
         var progress = new Progress<ProgressInfo>(p =>
         {
             Progress.IsVisible = true;
@@ -291,8 +351,8 @@ public partial class MainWindow : Window
         SetBusy("开始解压…", 0, true);
         try
         {
-            var report = await Task.Run(() => src.Extract(dir, null, progress, CancellationToken.None));
-            SetStatus("解压完成：" + report.Ok + " 个文件" + (report.Failed > 0 ? "，失败 " + report.Failed : ""), 100);
+            var report = await Task.Run(() => src.Extract(dir, only, progress, CancellationToken.None));
+            SetStatus("解压完成：" + what + "，成功 " + report.Ok + (report.Failed > 0 ? "，失败 " + report.Failed : ""), 100);
             Progress.Value = 100;
         }
         catch (Exception ex)
@@ -303,6 +363,16 @@ public partial class MainWindow : Window
         {
             SetBusy(null, null, false);
         }
+    }
+
+    private async void OnExtractAll(object? sender, RoutedEventArgs e)
+    {
+        if (_source == null)
+        {
+            SetStatus("先打开一个压缩包", null);
+            return;
+        }
+        await RunExtract(null, _source.Items.Count(i => !i.IsDirectory) + " 个文件");
     }
 
     // ===== 拖放 =====
@@ -331,6 +401,46 @@ public partial class MainWindow : Window
         _dark = !_dark;
         RequestedThemeVariant = _dark ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
         ThemeBtn.Content = _dark ? "浅色" : "深色";
+        Settings.Theme = _dark ? "dark" : "light";
+    }
+
+    // ===== 快捷键 =====
+
+    private async void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        bool ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
+        switch (e.Key)
+        {
+            case Key.O when ctrl:
+                e.Handled = true;
+                OnPickFile(null, new RoutedEventArgs());
+                break;
+            case Key.F when ctrl:
+                e.Handled = true;
+                SearchBox.Focus();
+                SearchBox.SelectAll();
+                break;
+            case Key.A when ctrl:
+                e.Handled = true;
+                FileList.SelectAll();
+                break;
+            case Key.Escape:
+                if (!string.IsNullOrEmpty(SearchBox.Text))
+                {
+                    SearchBox.Text = "";
+                    e.Handled = true;
+                }
+                break;
+            case Key.Enter:
+                e.Handled = true;
+                OnExtractSelected(null, new RoutedEventArgs());
+                break;
+            case Key.F5:
+                e.Handled = true;
+                OnExtractAll(null, new RoutedEventArgs());
+                break;
+        }
+        await Task.CompletedTask;
     }
 
     // ===== 小工具 =====
