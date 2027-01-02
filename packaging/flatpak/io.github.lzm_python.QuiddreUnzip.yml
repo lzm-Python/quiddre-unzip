@@ -65,6 +65,7 @@ modules:
         --runtime linux-x64
         --self-contained true
         --source nuget-sources
+        --source /usr/lib/sdk/dotnet8/nuget/packages
         --output /app/lib/quiddre-unzip
         --nologo -v minimal
       - install -Dm755 packaging/flatpak/quiddre-unzip.sh /app/bin/quiddre-unzip
@@ -77,6 +78,6 @@ modules:
     sources:
       - type: git
         url: https://github.com/lzm-Python/quiddre-unzip.git
-        commit: abc1f55
+        commit: abc1f555802b5dae9c6248a3698c711c853f8877
         tag: v1.8.0
       - nuget-sources.json

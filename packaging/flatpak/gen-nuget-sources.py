@@ -20,6 +20,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 ASSETS = os.path.join(ROOT, "src", "App.Avalonia", "obj", "project.assets.json")
 OUT = os.path.join(ROOT, "packaging", "flatpak", "nuget-sources.json")
 
+# 这几个包由 org.freedesktop.Sdk.Extension.dotnet8 自带（/usr/lib/sdk/dotnet8/nuget/packages
+# 与 lib/packs），版本必须跟扩展里的 SDK 对齐，不能从 nuget.org 另取，否则版本打架。
+FROM_SDK_EXTENSION = (
+    "microsoft.netcore.app.runtime.linux-x64",
+    "microsoft.aspnetcore.app.runtime.linux-x64",
+    "microsoft.netcore.app.host.linux-x64",
+    "microsoft.netcore.app.crossgen2.linux-x64",
+    "microsoft.net.illink.tasks",
+)
+
 
 def main() -> int:
     if not os.path.exists(ASSETS):
@@ -36,6 +46,8 @@ def main() -> int:
             continue
         name, version = key.split("/")
         low = name.lower()
+        if low in FROM_SDK_EXTENSION:
+            continue
         nupkg = os.path.join(
             os.path.expanduser("~"), ".nuget", "packages", low, version, f"{low}.{version}.nupkg"
         )

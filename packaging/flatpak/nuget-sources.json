@@ -15,10 +15,24 @@
   },
   {
     "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/avalonia.controls.colorpicker/11.3.24/avalonia.controls.colorpicker.11.3.24.nupkg",
+    "sha256": "068468156bff46ceaea449c19f90083c9f2fed5b2219a2e10babb74e61c26fd0",
+    "dest": "nuget-sources",
+    "dest-filename": "avalonia.controls.colorpicker.11.3.24.nupkg"
+  },
+  {
+    "type": "file",
     "url": "https://api.nuget.org/v3-flatcontainer/avalonia.desktop/11.3.24/avalonia.desktop.11.3.24.nupkg",
     "sha256": "bbecc85e871ecafadf98e4f4fbb3d51b815dfb5f792f2da5edd8347ab49a5510",
     "dest": "nuget-sources",
     "dest-filename": "avalonia.desktop.11.3.24.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/avalonia.diagnostics/11.3.24/avalonia.diagnostics.11.3.24.nupkg",
+    "sha256": "1ddf7dbfa4b9f4bb06a610f27573ea44bead48968acf4f46b8c3db31970a575f",
+    "dest": "nuget-sources",
+    "dest-filename": "avalonia.diagnostics.11.3.24.nupkg"
   },
   {
     "type": "file",
@@ -61,6 +75,13 @@
     "sha256": "a4abfff7ff961a5d9e6aede243b4e849540d5dd3254b445edf70039d46a7c44b",
     "dest": "nuget-sources",
     "dest-filename": "avalonia.themes.fluent.11.3.24.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/avalonia.themes.simple/11.3.24/avalonia.themes.simple.11.3.24.nupkg",
+    "sha256": "b561df7226aa78f83de88f423031ada503a4a7d88940e44a8c3add4935a9523b",
+    "dest": "nuget-sources",
+    "dest-filename": "avalonia.themes.simple.11.3.24.nupkg"
   },
   {
     "type": "file",

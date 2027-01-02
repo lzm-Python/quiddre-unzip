@@ -41,6 +41,14 @@ bash packaging/linux/build-linux.sh
 
    注意：`nuget-sources.json` 由脚本按本机 NuGet 缓存里的 nupkg 算 sha256 生成，
    依赖版本变了就要重新生成；它需要随提交一起交给 Flathub。
+   `.NET` 运行时包（`Microsoft.NETCore.App.Runtime.linux-x64` 等）不由本清单提供，
+   直接取 `org.freedesktop.Sdk.Extension.dotnet8` 自带的 `/usr/lib/sdk/dotnet8/nuget/packages`，
+   这样运行时版本与扩展里的 SDK 严格对齐，脚本里 `FROM_SDK_EXTENSION` 就是这层过滤。
+
+   这套构建命令已在云主机上逐条复现过：用扩展自带的 SDK 8.0.424、
+   空 NuGet 缓存、只挂 `nuget-sources` 与扩展离线源，跑出的自包含包能正常启动并解压
+   （`--selftest` 通过），并且把 `7zz` 放到 `/app/bin/`、程序目录里不放内核时，
+   程序按 Flatpak 的布局找到内核照样解压成功。
 
 2. 打 tag 并建 Release（manifest 里 `commit` 与 `tag` 必须对应）：
 
@@ -64,6 +72,13 @@ bash packaging/linux/build-linux.sh
 
 ## 已知边界
 
+- 本次没有在本机跑通 `flatpak-builder`：云主机是容器环境，PID namespace 被禁
+  （`bwrap --unshare-pid` 与 `unshare -p` 都报 `mount /proc: Operation not permitted`），
+  flatpak 的构建沙箱起不来。所以 Flatpak 包本体没有本地产物，真正的构建验证要交给
+  一台普通 Linux 桌面（或直接看 Flathub CI）。manifest 里每一段构建命令都已单独复现过，
+  但整包构建这一环仍是未验证状态，提 PR 前建议在一台真机上走一遍第 1 步。
+- `appstreamcli validate` 已过（本机 0.15.2 只对 `<developer>` 报 info，新版本不报）；
+  `desktop-file-validate` 无警告。
 - Flatpak 沙箱里首次运行会在 `~/.var/app/io.github.lzm_python.QuiddreUnzip/` 下落配置，
   与 deb/tar.gz 版的 `~/.local/share/Quiddre/` 是两套，互不影响。
 - 拖放依赖桌面把路径交给应用，Wayland 与 X11 都支持；未在真机桌面里逐一点测。
