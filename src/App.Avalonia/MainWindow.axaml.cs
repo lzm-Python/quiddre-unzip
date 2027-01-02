@@ -95,7 +95,7 @@ public partial class MainWindow : Window
             ? "随包内核缺失，7Z / RAR 等格式会读不了"
             : "内核 " + System.IO.Path.GetFileName(engine) + " · " + (OperatingSystem.IsWindows() ? "Windows" : "Linux");
 
-        VersionText.Text = "1.8.1 · " + (OperatingSystem.IsWindows() ? "Windows 原生" : "Linux 原生");
+        VersionText.Text = "1.8.2 · " + (OperatingSystem.IsWindows() ? "Windows 原生" : "Linux 原生");
 
         // 记住上次的解压目录
         _targetDir = Settings.LastTargetDir;
@@ -117,6 +117,7 @@ public partial class MainWindow : Window
         }
 
         KeyDown += OnKeyDown;
+        RenderRecent();
 
         // 命令行：--dark 直接开深色（截图与桌面快捷方式用）；带路径就开机即打开
         var args = Program.Args;
@@ -232,6 +233,8 @@ public partial class MainWindow : Window
             _targetDir ??= System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path) ?? path,
                 System.IO.Path.GetFileNameWithoutExtension(path));
             TargetText.Text = _targetDir;
+            PushRecent(path);
+            RenderRecent();
             SetStatus("已打开，共 " + source.Items.Count + " 项（含目录）", null);
         }
         catch (Exception ex)
@@ -294,6 +297,80 @@ public partial class MainWindow : Window
         DetailPath.Text = row.PathText;
         DetailSize.Text = row.SizeText;
         DetailKind.Text = row.KindShort;
+    }
+
+    // ===== 最近打开 =====
+
+    private const int RecentMax = 4;
+
+    private static List<string> RecentPaths()
+    {
+        return (Settings.Recent ?? "")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(s => s.Trim())
+            .Where(s => s.Length > 0)
+            .ToList();
+    }
+
+    private void PushRecent(string path)
+    {
+        var list = RecentPaths();
+        list.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+        list.Insert(0, path);
+        if (list.Count > RecentMax) list.RemoveRange(RecentMax, list.Count - RecentMax);
+        Settings.Recent = string.Join("\n", list);
+    }
+
+    /// <summary>空态下的"最近打开"：最多四条胶囊，点一下直接开。</summary>
+    private void RenderRecent()
+    {
+        RecentList.Children.Clear();
+        var list = RecentPaths();
+        RecentWrap.IsVisible = list.Count > 0 && _source == null;
+        foreach (var p in list)
+        {
+            string name = System.IO.Path.GetFileName(p);
+            var btn = new Button { Content = name, Margin = new Thickness(0, 0, 6, 6) };
+            btn.Classes.Add("pill");
+            btn.Classes.Add("plain");
+            ToolTip.SetTip(btn, p);
+            string captured = p;
+            btn.Click += async (_, _) => { if (System.IO.File.Exists(captured)) await LoadArchiveAsync(captured); };
+            RecentList.Children.Add(btn);
+        }
+    }
+
+    // ===== 剪贴板与目录 =====
+
+    private async void OnCopyEntryPath(object? sender, RoutedEventArgs e)
+    {
+        var picked = FileList.SelectedItems?.OfType<FileRow>().ToList() ?? new List<FileRow>();
+        if (picked.Count == 0) return;
+        string text = string.Join("\n", picked.Select(r => r.EntryPath));
+        var clip = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (clip != null) await clip.SetTextAsync(text);
+        SetStatus(picked.Count == 1 ? "已复制包内路径" : "已复制 " + picked.Count + " 条包内路径", null);
+    }
+
+    private void OnOpenTargetDir(object? sender, RoutedEventArgs e)
+    {
+        string? dir = _targetDir;
+        if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
+        {
+            SetStatus("目标目录还不存在，先解压一次", null);
+            return;
+        }
+        try
+        {
+            if (OperatingSystem.IsWindows())
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "\"" + dir + "\"") { UseShellExecute = true });
+            else
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("xdg-open", "\"" + dir + "\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            SetStatus("打不开目录：" + FirstLine(ex.Message), null);
+        }
     }
 
     // ===== 解压 =====
@@ -384,6 +461,7 @@ public partial class MainWindow : Window
             var report = await Task.Run(() => src.Extract(dir, only, progress, CancellationToken.None));
             SetStatus("解压完成：" + what + "，成功 " + report.Ok + (report.Failed > 0 ? "，失败 " + report.Failed : ""), 100);
             Progress.Value = 100;
+            OpenDirBtn.IsVisible = Directory.Exists(dir);
         }
         catch (Exception ex)
         {

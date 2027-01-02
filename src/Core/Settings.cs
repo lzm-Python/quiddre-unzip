@@ -72,6 +72,24 @@ public static class Settings
         }
     }
 
+    /// <summary>最近打开过的压缩包（换行分隔，最多几条由界面决定）；没设过就是 null。</summary>
+    public static string? Recent
+    {
+        get
+        {
+            lock (Gate) return _map.TryGetValue("recent", out var v) && v.Length > 0 ? v : null;
+        }
+        set
+        {
+            lock (Gate)
+            {
+                if (string.IsNullOrWhiteSpace(value)) _map.Remove("recent");
+                else _map["recent"] = value!;
+                SaveLocked();
+            }
+        }
+    }
+
     private static Dictionary<string, string> Load()    {
         try
         {

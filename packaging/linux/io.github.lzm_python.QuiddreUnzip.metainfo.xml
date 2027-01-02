@@ -58,6 +58,12 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.8.2" date="2027-01-02">
+      <description>
+        <p>Right-click menu on the entry list (extract selected, copy entry path), a “reopen recent archive” row in the empty state, and an “open target folder” button after extraction.</p>
+        <p xml:lang="zh_CN">清单加了右键菜单（只解压选中项、复制包内路径），空态里能一键重开最近打开的压缩包，解压完成后底栏出现“打开目录”。</p>
+      </description>
+    </release>
     <release version="1.8.1" date="2027-01-02">
       <description>
         <p>Extract just the selected entries, remember the last target folder and the theme, and add keyboard shortcuts (Ctrl+O, Ctrl+F, Ctrl+A, Enter, F5, Esc).</p>

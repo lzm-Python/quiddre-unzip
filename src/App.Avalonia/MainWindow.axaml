@@ -109,6 +109,14 @@
 
           <ListBox x:Name="FileList" Grid.Row="1" Classes="files" Margin="8,0,8,0"
                    SelectionMode="Multiple" SelectionChanged="OnSelectionChanged">
+            <ListBox.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="只解压选中项" Click="OnExtractSelected" />
+                <MenuItem Header="复制包内路径" Click="OnCopyEntryPath" />
+                <Separator />
+                <MenuItem Header="全部解压到这里" Click="OnExtractAll" />
+              </ContextMenu>
+            </ListBox.ContextMenu>
             <ListBox.ItemTemplate>
               <DataTemplate>
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
@@ -138,13 +146,20 @@
             </Border>
             <TextBlock Text="清单是空的" HorizontalAlignment="Center" Classes="body" FontWeight="SemiBold" />
             <TextBlock Text="打开一个压缩包，里面有什么一眼看到" HorizontalAlignment="Center" Classes="meta" />
+            <StackPanel x:Name="RecentWrap" Spacing="6" HorizontalAlignment="Center" Margin="0,6,0,0"
+                        IsVisible="False">
+              <TextBlock Text="最近打开" HorizontalAlignment="Center" Classes="label" />
+              <WrapPanel x:Name="RecentList" HorizontalAlignment="Center" />
+            </StackPanel>
           </StackPanel>
 
           <!-- 底部状态 -->
           <Border Grid.Row="2" Background="{DynamicResource Foot}" CornerRadius="0,0,18,18" Padding="18,10">
-            <Grid ColumnDefinitions="*,Auto">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
               <TextBlock x:Name="StatusText" Grid.Column="0" Text="就绪" Classes="meta" VerticalAlignment="Center" />
               <TextBlock x:Name="StatusPercent" Grid.Column="1" Text="" Classes="meta" VerticalAlignment="Center" />
+              <Button x:Name="OpenDirBtn" Grid.Column="2" Classes="pill plain" Content="打开目录"
+                      Click="OnOpenTargetDir" IsVisible="False" />
             </Grid>
           </Border>
         </Grid>
