@@ -1,0 +1,213 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Quiddre.Unzip.Ui.MainWindow"
+        Title="Quiddre Unzip"
+        Width="1080" Height="720"
+        MinWidth="900" MinHeight="600"
+        Background="{DynamicResource Bg}"
+        FontFamily="{DynamicResource AppFont}"
+        WindowStartupLocation="CenterScreen">
+
+  <Grid Margin="16" RowDefinitions="Auto,*,Auto" RowSpacing="12">
+
+    <!-- ===== 顶栏：品牌 + 搜索 + 主要动作 ===== -->
+    <Border Grid.Row="0" Classes="card" Padding="16,12">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+
+        <!-- 品牌块 -->
+        <Grid Grid.Column="0" ColumnDefinitions="Auto,Auto" VerticalAlignment="Center">
+          <Border Width="40" Height="40" CornerRadius="13" Background="{DynamicResource AccentBrush}"
+                  BoxShadow="0 8 18 0 #336360E0">
+            <TextBlock Text="Q" FontSize="20" FontWeight="Black" Foreground="{DynamicResource OnAccent}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+            <TextBlock Text="Quiddre Unzip" Classes="h1" />
+            <TextBlock x:Name="SubTitle" Text="压缩包查看与解压" Classes="sub" />
+          </StackPanel>
+        </Grid>
+
+        <!-- 搜索 -->
+        <TextBox x:Name="SearchBox" Grid.Column="1" Classes="search" Width="240"
+                 HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0" />
+
+        <!-- 动作 -->
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button x:Name="ThemeBtn" Classes="pill plain" Content="深色" Click="OnToggleTheme" />
+          <Button x:Name="ExtractBtn" Classes="pill ghost" Content="解压全部" Click="OnExtractAll" />
+          <Button x:Name="OpenBtn" Classes="pill primary" Content="打开压缩包" Click="OnPickFile" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- ===== 三栏 ===== -->
+    <Grid Grid.Row="1" ColumnDefinitions="252,*,296" ColumnSpacing="12">
+
+      <!-- 左：投放区 + 引擎状态 -->
+      <Border Grid.Column="0" Classes="card" Padding="16">
+        <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="14">
+
+          <StackPanel Grid.Row="0" Spacing="3">
+            <TextBlock Text="打开" Classes="label" />
+            <TextBlock Text="把压缩包拖进来，或点右上角选择" Classes="meta" TextWrapping="Wrap" />
+          </StackPanel>
+
+          <!-- 投放卡片 -->
+          <Border x:Name="DropZone" Grid.Row="1" CornerRadius="16" Height="132"
+                  Background="{DynamicResource GlowBrush}"
+                  BorderBrush="{DynamicResource AccentLine}" BorderThickness="1.5"
+                  PointerPressed="OnPickFile">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
+              <Border Width="44" Height="44" CornerRadius="14" Background="{DynamicResource AccentSoft}"
+                      HorizontalAlignment="Center">
+                <PathIcon Width="18" Height="18" Foreground="{DynamicResource Accent}"
+                          Data="M11 3h2v9l3.2-3.2 1.5 1.4L12 15.5 6.3 10.2l1.5-1.4L11 12V3zM5 18h14v2H5z" />
+              </Border>
+              <TextBlock Text="拖文件到这里" HorizontalAlignment="Center" Classes="body" />
+              <TextBlock x:Name="DropHint" Text="支持一次拖多个（取第一个）" HorizontalAlignment="Center" Classes="meta" />
+            </StackPanel>
+          </Border>
+
+          <!-- 引擎与格式 -->
+          <StackPanel Grid.Row="2" Spacing="8" Margin="0,2,0,0">
+            <TextBlock Text="随包引擎" Classes="label" />
+            <Border Classes="chip" HorizontalAlignment="Left" Background="{DynamicResource AccentSoft}">
+              <TextBlock x:Name="EngineChip" Text="检查中…" Foreground="{DynamicResource Accent}" />
+            </Border>
+            <TextBlock Text="不需要装 7-Zip，7Z / RAR / ISO / CAB / WIM 这类都由随包内核解。" Classes="meta"
+                       TextWrapping="Wrap" Margin="0,4,0,0" />
+          </StackPanel>
+
+          <StackPanel Grid.Row="3" Spacing="8">
+            <TextBlock Text="常用格式" Classes="label" />
+            <WrapPanel>
+              <Border Classes="chip" Margin="0,0,6,6"><TextBlock Text="ZIP" /></Border>
+              <Border Classes="chip" Margin="0,0,6,6"><TextBlock Text="7Z" /></Border>
+              <Border Classes="chip" Margin="0,0,6,6"><TextBlock Text="RAR" /></Border>
+              <Border Classes="chip" Margin="0,0,6,6"><TextBlock Text="TAR" /></Border>
+              <Border Classes="chip" Margin="0,0,6,6"><TextBlock Text="ISO" /></Border>
+              <Border Classes="chip" Margin="0,0,6,6"><TextBlock Text="QUP" /></Border>
+            </WrapPanel>
+            <TextBlock x:Name="VersionText" Classes="meta" Text="1.8.0 · Linux 原生" Margin="0,4,0,0" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- 中：文件清单 -->
+      <Border Grid.Column="1" Classes="card" Padding="0">
+        <Grid RowDefinitions="Auto,*,Auto">
+
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="18,16,18,10">
+            <StackPanel Grid.Column="0" Spacing="2">
+              <TextBlock x:Name="ArchiveName" Text="还没有打开压缩包" Classes="h1" FontSize="16" />
+              <TextBlock x:Name="ArchiveMeta" Text="打开后这里列出包内所有文件" Classes="meta" />
+            </StackPanel>
+            <Border Grid.Column="1" Classes="chip" VerticalAlignment="Center">
+              <TextBlock x:Name="CountChip" Text="0 项" />
+            </Border>
+          </Grid>
+
+          <ListBox x:Name="FileList" Grid.Row="1" Classes="files" Margin="8,0,8,0"
+                   SelectionChanged="OnSelectionChanged">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                  <Border Grid.Column="0" Width="34" Height="34" CornerRadius="10"
+                          Background="{Binding KindBrush}" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding KindShort}" FontSize="10.5" FontWeight="Bold"
+                               Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="{Binding Name}" Classes="body" />
+                    <TextBlock Text="{Binding PathText}" Classes="meta" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Text="{Binding SizeText}" Classes="meta"
+                             VerticalAlignment="Center" FontSize="12" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+
+          <!-- 空态 -->
+          <StackPanel x:Name="EmptyState" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center"
+                      Spacing="10" IsVisible="True">
+            <Border Width="72" Height="72" CornerRadius="24" Background="{DynamicResource GlowBrush}"
+                    HorizontalAlignment="Center">
+              <PathIcon Width="28" Height="28" Foreground="{DynamicResource Accent}"
+                        Data="M3 6h7l1.6 2H21v11H3V6zm8 2h2v2h-2V8zm0 4h2v2h-2v-2zm0 4h2v2h-2v-2z" />
+            </Border>
+            <TextBlock Text="清单是空的" HorizontalAlignment="Center" Classes="body" FontWeight="SemiBold" />
+            <TextBlock Text="打开一个压缩包，里面有什么一眼看到" HorizontalAlignment="Center" Classes="meta" />
+          </StackPanel>
+
+          <!-- 底部状态 -->
+          <Border Grid.Row="2" Background="{DynamicResource Foot}" CornerRadius="0,0,18,18" Padding="18,10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock x:Name="StatusText" Grid.Column="0" Text="就绪" Classes="meta" VerticalAlignment="Center" />
+              <TextBlock x:Name="StatusPercent" Grid.Column="1" Text="" Classes="meta" VerticalAlignment="Center" />
+            </Grid>
+          </Border>
+        </Grid>
+      </Border>
+
+      <!-- 右：详情 + 解压 -->
+      <Border Grid.Column="2" Classes="card" Padding="16">
+        <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="14">
+
+          <TextBlock Grid.Row="0" Text="选中的文件" Classes="label" />
+
+          <StackPanel Grid.Row="1" Spacing="10">
+            <Border Width="52" Height="52" CornerRadius="16" Background="{DynamicResource AccentSoft}"
+                    HorizontalAlignment="Left">
+              <PathIcon Width="24" Height="24" Foreground="{DynamicResource Accent}"
+                        Data="M6 3h8l4 4v14H6zM14 3v5h5" />
+            </Border>
+            <StackPanel Spacing="3">
+              <TextBlock x:Name="DetailName" Text="未选择" Classes="body" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock x:Name="DetailPath" Text="点左边清单里的一个文件" Classes="meta" TextWrapping="Wrap" />
+            </StackPanel>
+            <WrapPanel>
+              <Border Classes="chip" Margin="0,0,6,6"><TextBlock x:Name="DetailSize" Text="—" /></Border>
+              <Border Classes="chip" Margin="0,0,6,6"><TextBlock x:Name="DetailKind" Text="—" /></Border>
+            </WrapPanel>
+          </StackPanel>
+
+          <StackPanel Grid.Row="2" Spacing="8">
+            <Rectangle Height="1" Fill="{DynamicResource Line}" Margin="0,2" />
+            <TextBlock Text="包内概况" Classes="label" />
+            <WrapPanel x:Name="StatsWrap">
+              <Border Classes="chip" Margin="0,0,6,6"><TextBlock x:Name="StatFiles" Text="0 个文件" /></Border>
+              <Border Classes="chip" Margin="0,0,6,6"><TextBlock x:Name="StatDirs" Text="0 个目录" /></Border>
+              <Border Classes="chip" Margin="0,0,6,6"><TextBlock x:Name="StatSize" Text="—" /></Border>
+              <Border Classes="chip" Margin="0,0,6,6"><TextBlock x:Name="StatLock" Text="未加密" /></Border>
+            </WrapPanel>
+          </StackPanel>
+
+          <StackPanel Grid.Row="3" Spacing="10">
+            <TextBlock Text="解压到" Classes="label" />
+            <Border CornerRadius="12" Background="{DynamicResource ChipBg}" Padding="12,10">
+              <TextBlock x:Name="TargetText" Text="还没选目录（默认包旁边）" Classes="meta" TextWrapping="Wrap" />
+            </Border>
+            <ProgressBar x:Name="Progress" Value="0" IsVisible="False" />
+          </StackPanel>
+
+          <StackPanel Grid.Row="4" Spacing="8">
+            <Button Classes="pill ghost" Content="换个目录…" Click="OnPickFolder" HorizontalAlignment="Stretch" />
+            <Button x:Name="ExtractSelBtn" Classes="pill primary" Content="全部解压到这里" Click="OnExtractAll"
+                    HorizontalAlignment="Stretch" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <!-- ===== 底部提示 ===== -->
+    <Border Grid.Row="2" Classes="card" Padding="16,8">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+        <TextBlock x:Name="FootHint" Grid.Column="0" Text="也可以把压缩包直接拖进窗口" Classes="meta"
+                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1" />
+        <TextBlock x:Name="FootEngine" Grid.Column="1" Text="" Classes="meta" VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" MaxLines="1" />
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

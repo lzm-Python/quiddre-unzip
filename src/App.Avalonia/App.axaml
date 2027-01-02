@@ -1,0 +1,214 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Quiddre.Unzip.Ui.App"
+             RequestedThemeVariant="Light">
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="Bg" Color="#F4F5FA" />
+          <SolidColorBrush x:Key="Card" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="Foot" Color="#F7F8FC" />
+          <SolidColorBrush x:Key="Line" Color="#E9EBF1" />
+          <SolidColorBrush x:Key="Line2" Color="#F0F2F7" />
+          <SolidColorBrush x:Key="Ink" Color="#12141A" />
+          <SolidColorBrush x:Key="Ink2" Color="#565E6B" />
+          <SolidColorBrush x:Key="Ink3" Color="#8E96A3" />
+          <SolidColorBrush x:Key="Accent" Color="#6360E0" />
+          <SolidColorBrush x:Key="Accent2" Color="#8B7BF5" />
+          <SolidColorBrush x:Key="AccentSoft" Color="#EFEEFE" />
+          <SolidColorBrush x:Key="AccentLine" Color="#E2DEFB" />
+          <SolidColorBrush x:Key="Hover" Color="#F5F6FA" />
+          <SolidColorBrush x:Key="ChipBg" Color="#F3F5F9" />
+          <SolidColorBrush x:Key="ChipInk" Color="#78808E" />
+          <SolidColorBrush x:Key="Ok" Color="#12A16C" />
+          <SolidColorBrush x:Key="Warn" Color="#E08A2B" />
+          <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="RowSelected" Color="#F1EFFE" />
+          <LinearGradientBrush x:Key="AccentBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Color="#6360E0" Offset="0" />
+            <GradientStop Color="#8B7BF5" Offset="1" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="GlowBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Color="#EFEEFE" Offset="0" />
+            <GradientStop Color="#F7F6FF" Offset="1" />
+          </LinearGradientBrush>
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="Bg" Color="#12151B" />
+          <SolidColorBrush x:Key="Card" Color="#1B1F27" />
+          <SolidColorBrush x:Key="Foot" Color="#15181F" />
+          <SolidColorBrush x:Key="Line" Color="#2A2E3A" />
+          <SolidColorBrush x:Key="Line2" Color="#232731" />
+          <SolidColorBrush x:Key="Ink" Color="#EDEFF5" />
+          <SolidColorBrush x:Key="Ink2" Color="#B8BFCD" />
+          <SolidColorBrush x:Key="Ink3" Color="#8B93A3" />
+          <SolidColorBrush x:Key="Accent" Color="#8B7BF5" />
+          <SolidColorBrush x:Key="Accent2" Color="#A9A4FF" />
+          <SolidColorBrush x:Key="AccentSoft" Color="#2A2748" />
+          <SolidColorBrush x:Key="AccentLine" Color="#3A3768" />
+          <SolidColorBrush x:Key="Hover" Color="#222732" />
+          <SolidColorBrush x:Key="ChipBg" Color="#232833" />
+          <SolidColorBrush x:Key="ChipInk" Color="#98A0B0" />
+          <SolidColorBrush x:Key="Ok" Color="#4FD1A0" />
+          <SolidColorBrush x:Key="Warn" Color="#E0A463" />
+          <SolidColorBrush x:Key="OnAccent" Color="#12151B" />
+          <SolidColorBrush x:Key="RowSelected" Color="#262338" />
+          <LinearGradientBrush x:Key="AccentBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Color="#8B7BF5" Offset="0" />
+            <GradientStop Color="#A9A4FF" Offset="1" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="GlowBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Color="#232132" Offset="0" />
+            <GradientStop Color="#1C1F28" Offset="1" />
+          </LinearGradientBrush>
+        </ResourceDictionary>
+
+      </ResourceDictionary.ThemeDictionaries>
+      <FontFamily x:Key="AppFont">Noto Sans CJK SC, Noto Sans SC, Source Han Sans SC, Microsoft YaHei, Inter, sans-serif</FontFamily>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+
+    <!-- 卡片 -->
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource Card}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="18" />
+      <Setter Property="BoxShadow" Value="0 10 28 0 #12000000" />
+    </Style>
+
+    <!-- 胶囊按钮 -->
+    <Style Selector="Button.pill">
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="Padding" Value="18,10" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.15" />
+          <DoubleTransition Property="Opacity" Duration="0:0:0.15" />
+        </Transitions>
+      </Setter>
+    </Style>
+
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="Opacity" Value="0.92" />
+    </Style>
+
+    <Style Selector="Button.ghost">
+      <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+      <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+    </Style>
+    <Style Selector="Button.ghost:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+      <Setter Property="Opacity" Value="0.85" />
+    </Style>
+
+    <Style Selector="Button.plain">
+      <Setter Property="Background" Value="{DynamicResource ChipBg}" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink2}" />
+    </Style>
+    <Style Selector="Button.plain:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Hover}" />
+    </Style>
+
+    <!-- 文字层级 -->
+    <Style Selector="TextBlock.h1">
+      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="TextBlock.sub">
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink3}" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink3}" />
+    </Style>
+    <Style Selector="TextBlock.body">
+      <Setter Property="FontSize" Value="13.5" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.meta">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink3}" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <!-- 胶囊标签 -->
+    <Style Selector="Border.chip">
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="Padding" Value="9,3" />
+      <Setter Property="Background" Value="{DynamicResource ChipBg}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.chip > TextBlock">
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource ChipInk}" />
+    </Style>
+
+    <!-- 搜索框：胶囊 -->
+    <Style Selector="TextBox.search">
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="Background" Value="{DynamicResource ChipBg}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="14,8" />
+      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      <Setter Property="Watermark" Value="在清单里找文件…" />
+    </Style>
+    <Style Selector="TextBox.search /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="{DynamicResource ChipBg}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="999" />
+    </Style>
+
+    <!-- 文件行 -->
+    <Style Selector="ListBox.files">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="ListBox.files ListBoxItem">
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="10,8" />
+      <Setter Property="Margin" Value="0,1" />
+    </Style>
+    <Style Selector="ListBox.files ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Hover}" />
+    </Style>
+    <Style Selector="ListBox.files ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource RowSelected}" />
+    </Style>
+
+    <Style Selector="ProgressBar">
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="Background" Value="{DynamicResource Line2}" />
+      <Setter Property="Height" Value="6" />
+      <Setter Property="CornerRadius" Value="999" />
+    </Style>
+
+    <Style Selector="ScrollBar">
+      <Setter Property="Opacity" Value="0.55" />
+    </Style>
+  </Application.Styles>
+</Application>

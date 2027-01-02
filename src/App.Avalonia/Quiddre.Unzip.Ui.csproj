@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>QuiddreUnzipUi</AssemblyName>
+    <RootNamespace>Quiddre.Unzip.Ui</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <Version>1.8.0</Version>
+    <AssemblyVersion>1.8.0.0</AssemblyVersion>
+    <FileVersion>1.8.0.0</FileVersion>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Diagnostics" Version="11.3.24" Condition="'$(Configuration)' == 'Debug'" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Core\Quiddre.Core.csproj" />
+  </ItemGroup>
+
+  <!-- 随包 7-Zip 内核：Windows 带 7z.exe + 7z.dll，Linux 带 7zz，缺哪个就跳过哪个 -->
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <None Include="..\..\tools\7z.exe" Condition="Exists('..\..\tools\7z.exe')" CopyToOutputDirectory="PreserveNewest" Link="7z.exe" />
+    <None Include="..\..\tools\7z.dll" Condition="Exists('..\..\tools\7z.dll')" CopyToOutputDirectory="PreserveNewest" Link="7z.dll" />
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+    <None Include="..\..\tools\7zz" Condition="Exists('..\..\tools\7zz')" CopyToOutputDirectory="PreserveNewest" Link="7zz" />
+  </ItemGroup>
+
+</Project>
