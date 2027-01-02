@@ -77,6 +77,6 @@ modules:
     sources:
       - type: git
         url: https://github.com/lzm-Python/quiddre-unzip.git
-        commit: 57e9e7f
+        commit: abc1f55
         tag: v1.8.0
       - nuget-sources.json
