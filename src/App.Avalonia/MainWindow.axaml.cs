@@ -153,7 +153,27 @@ public partial class MainWindow : Window
                     int onDisk = Directory.Exists(target)
                         ? Directory.GetFiles(target, "*", SearchOption.AllDirectories).Length : 0;
                     Console.WriteLine("SELFTEST 条目=" + _all.Count + " 成功=" + rep.Ok + " 失败=" + rep.Failed + " 落盘=" + onDisk);
-                    bool ok = rep.Failed == 0 && onDisk > 0;
+
+                    // 第二段：只解压选中项。挑一个目录行（有的话）加一个文件行，验证目录展开与按名过滤。
+                    var one = _all.FirstOrDefault(r => !r.IsDir);
+                    var oneDir = _all.FirstOrDefault(r => r.IsDir && _all.Any(x => !x.IsDir &&
+                        x.EntryPath.Replace('\\', '/').StartsWith(r.EntryPath.Replace('\\', '/').TrimEnd('/') + "/", StringComparison.Ordinal)));
+                    var pickedRows = new List<FileRow>();
+                    if (one != null) pickedRows.Add(one);
+                    if (oneDir != null) pickedRows.Add(oneDir);
+                    var sel = BuildSelectedSet(pickedRows);
+
+                    string t2 = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(target.TrimEnd('/'))!,
+                        System.IO.Path.GetFileName(target.TrimEnd('/')) + "-sel");
+                    if (Directory.Exists(t2)) Directory.Delete(t2, true);
+                    var rep2 = await Task.Run(() => src.Extract(t2, sel, null, CancellationToken.None));
+                    int onDisk2 = Directory.Exists(t2) ? Directory.GetFiles(t2, "*", SearchOption.AllDirectories).Length : 0;
+                    bool selExact = onDisk2 == rep2.Ok && sel.Count > 0 && rep2.Ok <= sel.Count;
+                    Console.WriteLine("SELFTEST-SEL 选中行=" + pickedRows.Count + " 目标条目=" + sel.Count +
+                                      " 成功=" + rep2.Ok + " 漏出=" + (onDisk2 - rep2.Ok) +
+                                      (selExact ? " 命中" : " 不符"));
+
+                    bool ok = rep.Failed == 0 && onDisk > 0 && selExact;
                     Console.WriteLine(ok ? "SELFTEST PASS" : "SELFTEST FAIL");
                     Environment.Exit(ok ? 0 : 1);
                 }
@@ -310,25 +330,35 @@ public partial class MainWindow : Window
         }
 
         // 目录展开：把以 "<目录>/" 开头的条目都算进来
-        var dirs = picked.Where(r => r.IsDir)
-                         .Select(r => r.EntryPath.Replace('\\', '/').TrimEnd('/') + "/")
-                         .ToList();
-        var wanted = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var it in _source.Items)
-        {
-            string p = it.Path.Replace('\\', '/');
-            if (picked.Any(r => !r.IsDir && string.Equals(r.EntryPath.Replace('\\', '/'), p, StringComparison.Ordinal))
-                || dirs.Any(d => p.StartsWith(d, StringComparison.Ordinal)))
-            {
-                if (!it.IsDirectory) wanted.Add(it.Path);
-            }
-        }
+        var wanted = BuildSelectedSet(picked);
         if (wanted.Count == 0)
         {
             SetStatus("选中的都是目录，里面没有文件", null);
             return;
         }
         await RunExtract(wanted, "选中 " + wanted.Count + " 个文件");
+    }
+
+    /// <summary>把界面上的选中行翻译成"要解压的包内路径"：文件按原名，目录展开成其下所有文件。</summary>
+    private HashSet<string> BuildSelectedSet(IEnumerable<FileRow> picked)
+    {
+        var list = picked.ToList();
+        var files = new HashSet<string>(list.Where(r => !r.IsDir).Select(r => r.EntryPath.Replace('\\', '/')),
+            StringComparer.Ordinal);
+        var dirs = list.Where(r => r.IsDir)
+                       .Select(r => r.EntryPath.Replace('\\', '/').TrimEnd('/') + "/")
+                       .ToList();
+
+        var wanted = new HashSet<string>(StringComparer.Ordinal);
+        if (_source == null) return wanted;
+        foreach (var it in _source.Items)
+        {
+            if (it.IsDirectory) continue;
+            string p = it.Path.Replace('\\', '/');
+            if (files.Contains(p) || dirs.Any(d => p.StartsWith(d, StringComparison.Ordinal)))
+                wanted.Add(it.Path);
+        }
+        return wanted;
     }
 
     /// <summary>统一的解压入口：目标目录、进度、状态文字都在这收口。</summary>
